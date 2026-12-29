@@ -2,7 +2,7 @@
 
 # NoRushFlow
 
-**[Download v1.5.0](https://github.com/norushflow/NoRushFlow/releases/tag/v1.5.0)** for World of Warcraft Retail and Forever. Both clients use the same ZIP. Each keeps its own layout. Open `/nrf` to choose modules or adjust action bars.
+**[Download v1.5.0](https://github.com/norushflow/NoRushFlow-Addon/releases/tag/v1.5.0)** for World of Warcraft Retail and Forever. Both clients use the same ZIP. Each keeps its own layout. Open `/nrf` to choose modules or adjust action bars.
 
 **Before applying setup in v1.5.0**, check the action bar and graphics options. Applying setup replaces your NoRushFlow layout. Close with **X** to keep your current layout.
 
@@ -24,7 +24,7 @@ One addon for **World of Warcraft Retail and Forever**. NoRushFlow detects your 
 
 ## The NoRushFlow UI for Retail
 
-The **NoRushFlow UI** in [v1.3.0](https://github.com/norushflow/NoRushFlow/releases/tag/v1.3.0) is the existing Aurora Compact layout under one name. Retail now has one layout rather than a theme picker. WoW Forever keeps its own interface.
+The **NoRushFlow UI** in [v1.3.0](https://github.com/norushflow/NoRushFlow-Addon/releases/tag/v1.3.0) is the existing Aurora Compact layout under one name. Retail now has one layout rather than a theme picker. WoW Forever keeps its own interface.
 
 ![Retail dungeon with the compact HUD and party frames](docs/retail-preview/retail-dungeon-hud.jpg)
 
@@ -38,7 +38,7 @@ The **NoRushFlow UI** in [v1.3.0](https://github.com/norushflow/NoRushFlow/relea
 - **Retail:** compact HUD, party and raid frames, Delves companion recommendations and Omnium role presets.
 - **Forever:** retains its client-specific HUD, profession mail and consumable bars.
 
-[CurseForge](https://www.curseforge.com/wow/addons/norushflow) · [Wago](https://addons.wago.io/addons/norushflow) · [GitHub releases](https://github.com/norushflow/NoRushFlow/releases)
+[CurseForge](https://www.curseforge.com/wow/addons/norushflow) · [Wago](https://addons.wago.io/addons/norushflow) · [GitHub releases](https://github.com/norushflow/NoRushFlow-Addon/releases)
 
 ## Rotation
 
@@ -72,7 +72,7 @@ The editor is also available as the standalone addon [BuddyRotation](https://git
 
 ## Install
 
-Download the ZIP from [Releases](https://github.com/norushflow/NoRushFlow/releases), extract the `NoRushFlow` folder into your client's `Interface/AddOns` directory and enable it. The same ZIP works in both clients.
+Download the ZIP from [Releases](https://github.com/norushflow/NoRushFlow-Addon/releases), extract the `NoRushFlow` folder into your client's `Interface/AddOns` directory and enable it. The same ZIP works in both clients.
 
 ## Commands
 
