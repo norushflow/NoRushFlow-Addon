@@ -58,7 +58,7 @@ function UI.CreateClassPower()
     local usesComboPoints = class == "ROGUE" or class == "DRUID"
     local roundNameplatePoints = usesComboPoints
     local holder = createDisplay("ForeverbuddyuiClassPower", UI.player)
-    holder:SetPoint("BOTTOMLEFT", UI.player, "TOPLEFT", 8, 5)
+    holder:SetPoint("BOTTOMLEFT", UI.player, "TOPLEFT", UI.Style.look and 0 or 8, UI.Style.look and 4 or 5)
     local nameplatePoints
     if usesComboPoints then
         nameplatePoints = createDisplay(nil, UIParent, roundNameplatePoints)

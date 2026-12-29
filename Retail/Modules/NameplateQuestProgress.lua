@@ -97,6 +97,14 @@ local function makeIndicator()
     frame.text:SetFont(font, 12, "OUTLINE")
     frame.text:SetTextColor(1, 1, 1)
     frame.text:SetPoint("LEFT", frame, "LEFT")
+    local K = UI.Kompakt
+    if K and K.pal and K.Font and frame.CreateTexture then
+        K.Font(frame.text, K.Size("small"), "", K.pal.ink)
+        local plate = frame:CreateTexture(nil, "BACKGROUND")
+        plate:SetPoint("TOPLEFT", frame.text, "TOPLEFT", -3, 1)
+        plate:SetPoint("BOTTOMRIGHT", frame.text, "BOTTOMRIGHT", 3, -1)
+        plate:SetColorTexture((unpack or table.unpack)(K.pal.plate))
+    end
     return frame
 end
 

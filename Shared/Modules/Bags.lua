@@ -4,7 +4,7 @@ local _, NRF = ...
 -- frames of Blizzard that stay usable. Without a field the Retail behaviour applies.
 function NRF.CreateBagWindow(UI, config, client)
 client = client or {}
-local Style = UI.Style
+local Style = client and client.style or UI.Style
 -- Own bag window, a replacement for Baganator and Syndicator (stage 2: backpack and carried bags).
 -- Items sit in categories (NRFBagLayout), the contents are stored per character (NRFBagStore).
 -- Taint safety: the item buttons are Blizzard's ContainerFrameItemButtonTemplate, so clicks, drags,
@@ -71,11 +71,12 @@ local function coinText(money)
     return tostring(money)
 end
 
--- Aurora Kompakt look of the window (Aurora Gold colours, cut corners, octagon slots). Decided once when the
+-- Kompakt window (client palette, cut corners, octagon slots). Decided once when the
 -- window is built; nil outside the preset, then everything below keeps the plain look.
 local look
 local function preset()
     if look ~= nil then return look or nil end
+    if client.style then look = false return end -- the adapter draws the window (Forever look, zentrale #52)
     local K, Shape = UI.Kompakt, NRF.KompaktShape
     if K and Shape and NRF.AuroraMenu then
         look = {Shape = Shape, P = NRF.AuroraMenu(Style).Palette}
@@ -185,7 +186,7 @@ end
 
 -- Views: the carried bags, the character bank and the warband bank (the last two only while a
 -- banker is open; the game returns no slots otherwise). Bank tabs are bag ids of their own.
-local bankOpen, view = false, "bags"
+local bankOpen, guildOpen, view = false, false, "bags"
 local function tabIds(prefix, bankType)
     local ids = {}
     local count = 0
@@ -318,6 +319,17 @@ local function pickColumns(sections)
         if height <= limit or columns == MAX_COLUMNS then return columns end
     end
     return COLUMNS
+end
+-- Step from tile to tile and the width of the window. The place can ask for a width (Retail: both meters below it): then the gaps
+-- take up the difference. Contents that need more columns than fit there keep their own width.
+local laidFor
+local function measure(columns)
+    local natural = columns * (TILE + GAP) - GAP
+    local wanted = NRF.KompaktBagWidth and NRF.KompaktBagWidth()
+    laidFor = wanted
+    local step = wanted and (wanted - PAD * 2 - TILE) / (columns - 1)
+    if step and step >= TILE + 1 and step <= TILE + 3 * GAP then return step, wanted end
+    return TILE + GAP, natural + PAD * 2
 end
 local calm
 local win, content, search, moneyText, freeText, tabs
@@ -603,8 +615,6 @@ local function hideTiles()
     end
 end
 
-local guildOpen = false
-
 -- Draws plain buttons for a list of entries. opts: merge, free (an empty slot tile), left, right.
 local function drawPlain(entries, opts)
     hideTiles()
@@ -613,6 +623,7 @@ local function drawPlain(entries, opts)
         sections[#sections + 1] = {category = "free", items = {{id = 0, gtab = opts.free.gtab, gslot = opts.free.gslot}}}
     end
     local columns = pickColumns(sections)
+    local step, width = measure(columns)
     local tiles, headerRows, rows = Layout.Grid(sections, columns)
     local isHeader = {}
     for _, h in ipairs(headerRows) do isHeader[h.row] = true end
@@ -629,7 +640,7 @@ local function drawPlain(entries, opts)
         text:SetText(CATEGORY_NAMES[section.category] and (CATEGORY_NAMES[section.category] .. " " .. #section.items) or TEXT.free)
         text:Show()
         if text.nrfLine then
-            text.nrfLine:SetWidth(columns * (TILE + GAP) - GAP)
+            text.nrfLine:SetWidth(width - PAD * 2)
             text.nrfLine:Show()
         end
     end
@@ -637,7 +648,7 @@ local function drawPlain(entries, opts)
         local item = sections[tile.section].items[tile.index]
         local b = offlineButton(i)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", content, "TOPLEFT", (tile.col - 1) * (TILE + GAP), -rowY[tile.row])
+        b:SetPoint("TOPLEFT", content, "TOPLEFT", (tile.col - 1) * step, -rowY[tile.row])
         b.itemID, b.link, b.gtab, b.gslot = item.id, item.link, item.gtab, item.gslot
         if item.id == 0 then
             b.icon:SetTexture(nil)
@@ -650,7 +661,7 @@ local function drawPlain(entries, opts)
         end
         b:Show()
     end
-    win:SetSize(columns * (TILE + GAP) - GAP + PAD * 2, TOP + math.max(y, TILE) + BOTTOM)
+    win:SetSize(width, TOP + math.max(y, TILE) + BOTTOM)
     laidOut = true
     if freeText then freeText:SetText(opts.left or "") end
     if moneyText then moneyText:SetText(opts.right or "") end
@@ -663,36 +674,52 @@ local function relayoutOffline(key)
 end
 
 -- Guild bank: every viewable tab; the contents arrive through GUILDBANKBAGSLOTS_CHANGED.
+-- `known` names the tabs whose contents are certain: something lies in them, or every tab asked for has answered. An empty tab
+-- that has not answered yet and one this character may not look into say nothing about what is stored (Astra review B9). The same holds for
+-- a tab with something in it whose item WoW does not name yet: a slot without its link is not empty.
 local GUILD_SLOTS = 98
+local guildAsked, guildAnswers = 0, 0
 local function guildItems()
-    local items, free, size = {}, nil, 0
+    local items, free, size, known = {}, nil, 0, {}
     local count = GetNumGuildBankTabs and GetNumGuildBankTabs() or 0
     for tab = 1, count do
         local _, _, viewable = GetGuildBankTabInfo(tab)
         if viewable then
+            local unnamed = false
+            known[tab] = guildAsked > 0 and guildAnswers >= guildAsked or nil
             for slot = 1, GUILD_SLOTS do
                 size = size + 1
                 local texture, amount, _, _, quality = GetGuildBankItemInfo(tab, slot)
                 if texture then
+                    known[tab] = true
                     local link = GetGuildBankItemLink(tab, slot)
                     local id = link and plain(C_Item.GetItemInfoInstant(link))
                     if id then
                         items[#items + 1] = {id = id, count = plain(amount) or 1, quality = plain(quality), link = link,
                             gtab = tab, gslot = slot, bag = tab, slot = slot}
-                    end
+                    -- A caged pet has a link of its own kind and never becomes an item. Everything else is still on its way.
+                    elseif not (type(plain(link)) == "string" and link:find("battlepet:", 1, true)) then unnamed = true end
                 elseif not free then
                     free = {gtab = tab, gslot = slot}
                 end
             end
+            if unnamed then known[tab] = nil end
         end
     end
-    return items, free, size
+    return items, free, size, known, count
 end
 local function guildName() return GetGuildInfo and GetGuildInfo("player") end
 local function relayoutGuild()
-    local items, free, size = guildItems()
+    local items, free, size, known, count = guildItems()
     local name = guildName()
-    if name and #items > 0 then store:SnapshotShared("guild:" .. name, items, size) end
+    if name and next(known) then
+        local kept, old = {}, store.db.shared["guild:" .. name]
+        for _, item in ipairs(items) do if known[item.bag] then kept[#kept + 1] = item end end
+        for _, item in ipairs(old and old.items or {}) do
+            if item.bag and item.bag <= count and not known[item.bag] then kept[#kept + 1] = item end
+        end
+        store:SnapshotShared("guild:" .. name, kept, size)
+    end
     drawPlain(items, {merge = false, free = free, left = (name or VIEW_NAMES.guild) .. "  " .. Layout.FreeText(size - #items, size),
         right = GetGuildBankMoney and coinText(GetGuildBankMoney()) or ""})
 end
@@ -705,6 +732,7 @@ local function relayout(items, free)
         sections[#sections + 1] = {category = "free", items = {{id = 0, bag = free.bag, slot = free.slot}}}
     end
     local columns = pickColumns(sections)
+    local step, width = measure(columns)
     local tiles, headerRows, rows = Layout.Grid(sections, columns)
     local isHeader = {}
     for _, h in ipairs(headerRows) do isHeader[h.row] = true end
@@ -723,7 +751,7 @@ local function relayout(items, free)
             or TEXT.free)
         text:Show()
         if text.nrfLine then
-            text.nrfLine:SetWidth(columns * (TILE + GAP) - GAP)
+            text.nrfLine:SetWidth(width - PAD * 2)
             text.nrfLine:Show()
         end
     end
@@ -731,11 +759,10 @@ local function relayout(items, free)
         local item = sections[tile.section].items[tile.index]
         local b = button(item.bag, item.slot)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", content, "TOPLEFT", (tile.col - 1) * (TILE + GAP), -rowY[tile.row])
+        b:SetPoint("TOPLEFT", content, "TOPLEFT", (tile.col - 1) * step, -rowY[tile.row])
         b:Show()
         paint(b, item.bag, item.slot)
     end
-    local width = columns * (TILE + GAP) - GAP + PAD * 2
     win:SetSize(width, TOP + math.max(y, TILE) + BOTTOM)
     laidOut = true
     -- scanBags returns a fresh, slot-ordered list. Stack counts are repainted on show.
@@ -855,7 +882,7 @@ end
 if hooksecurefunc and _G.GameTooltip_SetDefaultAnchor and not skip.tooltip then
     hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tooltip)
         pcall(function()
-            if tooltip ~= GameTooltip then return end
+            if tooltip ~= GameTooltip or NRF.IsMenuTooltip and NRF.IsMenuTooltip(tooltip) then return end
             local target
             if win and win:IsShown() then
                 target = win
@@ -894,6 +921,11 @@ end
 
 -- Meter windows opening or closing outside combat: the window follows (Aurora Kompakt).
 NRF.RefreshBagAnchor = function()
+    -- A layout built before the meters existed has another width.
+    if laidOut and NRF.KompaktBagWidth and NRF.KompaktBagWidth() ~= laidFor then
+        lastSignature, dirty = nil, true
+        requestRefresh()
+    end
     if win and win:IsShown() then anchorWindow() end
 end
 
@@ -953,19 +985,21 @@ local function create()
     local flat = not L
     if client.window then flat = not skin("window", client.window, win) end
     if L then
-        -- Aurora Gold window: flat charcoal plate with two cut corners, header band, gold line, hairlines.
+        -- Compact window: flat plate with two cut corners, header and hairlines.
         local P, Shape = L.P, L.Shape
         local drawn = skin("window plate", function()
             Shape.Plate(win, {cut = 14, corners = "tl,br", fill = P.petrol, border = P.rim, direct = true, sub = -8, borderSub = -6})
         end)
         if drawn then
             skin("header plate", function()
-                Shape.Plate(win, {cut = 14, corners = "tl", fill = P.surface, height = 36, direct = true, sub = -7})
+                Shape.Plate(win, {cut = 14, corners = "tl", fill = P.header or P.surface, height = 36, direct = true, sub = -7})
             end)
             skin("window lines", function()
-                local accent = Shape.Line(win, P.mint, 2, "BACKGROUND", -5)
-                accent:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -1)
-                accent:SetPoint("TOPRIGHT", win, "TOPRIGHT", -1, -1)
+                if not P.focus then
+                    local accent = Shape.Line(win, P.mint, 2, "BACKGROUND", -5)
+                    accent:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -1)
+                    accent:SetPoint("TOPRIGHT", win, "TOPRIGHT", -1, -1)
+                end
                 local top = Shape.Line(win, P.rimSoft, 1, "BACKGROUND", -5)
                 top:SetPoint("TOPLEFT", win, "TOPLEFT", 1, -36)
                 top:SetPoint("TOPRIGHT", win, "TOPRIGHT", -1, -36)
@@ -1029,6 +1063,10 @@ local function create()
     if client.search then skin("search", client.search, search, win) end
     if L then
         skin("search plate", function()
+            if L.P.focus and NRF.client == "Retail" then
+                NRF.AuroraMenu(Style).EditBox(search)
+                return
+            end
             L.Shape.Plate(search, {cut = 5, corners = "tl,br", fill = L.P.inset, border = L.P.rimSoft, outset = {0, 0, 0, 0}})
             for _, key in ipairs({"Left", "Middle", "Right"}) do
                 local part = search[key]
@@ -1062,8 +1100,8 @@ local function create()
                     fonts[state] = font
                 end
                 L.Shape.Button(tab, {cut = 6, corners = "tl,br", fonts = fonts, disabledIsSelected = true,
-                    colors = {fill = P.surface, hover = P.raised, down = P.sunken, selectedFill = P.raised,
-                        border = P.rimSoft, hoverBorder = P.rim, selectedBorder = P.mint}})
+                    colors = {fill = P.surface, hover = P.raised, down = P.sunken, selectedFill = P.active or P.raised,
+                        border = P.rimSoft, hoverBorder = P.focus or P.rim, selectedBorder = P.mint}})
             end) then pcall(Style.Button, tab) end
         else
             Style.Button(tab)
@@ -1092,7 +1130,7 @@ local function create()
             end
             local nextKey = list[1].key
             for i, c in ipairs(list) do
-                if view == "char:" .. c.key then nextKey = list[i % #list].key end
+                if view == "char:" .. c.key then nextKey = list[(i % #list) + 1].key end
             end
             setView("char:" .. nextKey)
         end)
@@ -1105,6 +1143,7 @@ local function create()
 
     moneyText = UI.Text(win, "small", "BOTTOMRIGHT", win, -PAD, 8, L and L.P.mint or Style.Color.text)
     freeText = UI.Text(win, "small", "BOTTOMLEFT", win, PAD, 8, L and L.P.muted or Style.Color.muted)
+    if client.footer then for _, text in ipairs({moneyText, freeText}) do skin("footer", client.footer, text) end end
     -- Hover over the gold: gold of every known character and the sum (the stored amounts of NRFBagStore,
     -- the current character live). Display only; works in combat too.
     local goldHit = CreateFrame("Frame", nil, win)
@@ -1206,6 +1245,28 @@ local function nested()
     return stack:find("ToggleAllBags", 1, true) or stack:find("ToggleBackpack", 1, true)
         or stack:find("ToggleBag", 1, true)
 end
+-- With separate bags Blizzard's OpenAllBags opens the backpack through ToggleBackpack. That is an
+-- opening, not a second key press.
+local function openingBackpack()
+    local stack = debugstack and debugstack(3, 10, 0)
+    return type(stack) == "string" and stack:find("OpenBackpack", 1, true) and true or false
+end
+-- The Exile's Reach tutorial opens all bags shortly after one opened and closes them all to start over
+-- whenever one closes. Only the player decides about this window.
+local function tutorialCall()
+    local stack = debugstack and debugstack(3, 10, 0)
+    return type(stack) == "string" and stack:find("TutorialHelper", 1, true) and true or false
+end
+-- Retail's "new piece of gear" tutorial waits for Blizzard's open bags and starts again at "Press B" as soon as one closes.
+-- While it runs they stay open below this window, still invisible, so it can move on (zentrale #52).
+local function gearTutorial()
+    if NRF.client ~= "Retail" then return false end
+    local ok, running = pcall(function()
+        local tutorial = _G.TutorialManager and TutorialManager:GetTutorial("ChangeEquipment")
+        return tutorial and tutorial.IsActive
+    end)
+    return ok and running == true
+end
 -- ToggleAllBags walks through every bag itself and our hook already fires after the first one, so
 -- Blizzard's bags are closed one frame later, when the whole call is over.
 local function settleBlizzard(force)
@@ -1218,6 +1279,8 @@ local function settleBlizzard(force)
             -- Closing Blizzard's protected bag frames in combat would be blocked; they stay invisible
             -- and are closed when the fight ends (only if this window had taken them over).
             if force or (win and win:IsShown()) then pendingClose = true end
+        elseif win and win:IsShown() and gearTutorial() then
+            silenceAll()
         elseif (force or (win and win:IsShown())) and _G.CloseAllBags and _G.IsAnyBagOpen and _G.IsAnyBagOpen() then
             closingBlizzard = true
             pcall(_G.CloseAllBags)
@@ -1241,6 +1304,20 @@ local function once(action, direct, name)
         -- window that just opened for the banker.
         if action ~= open and GetTime() - interactionAt < 0.8 then return end
         if direct and nested() then return end
+        if tutorialCall() then
+            if not (win and win:IsShown()) and not InCombatLockdown() then
+                quiet = true silenceAll() quiet = false -- no flash until they are closed below
+            end
+            holdFrames = true
+            settleBlizzard(true)
+            return
+        end
+        if name == "ToggleBackpack" and win and win:IsShown() and openingBackpack() then
+            -- The window stays. If this belongs to ToggleAllBags, that outer call still closes it.
+            holdFrames = true
+            settleBlizzard(true)
+            return
+        end
         local now = GetTime()
         if now == lastToggle then return end
         lastToggle = now
@@ -1359,7 +1436,11 @@ events:SetScript("OnEvent", guard(function(_, event, arg1, arg2)
                 interactionAt = GetTime()
                 guildOpen = true
                 open()
-                for tab = 1, GetNumGuildBankTabs and GetNumGuildBankTabs() or 0 do QueryGuildBankTab(tab) end
+                guildAsked, guildAnswers = 0, 0
+                for tab = 1, GetNumGuildBankTabs and GetNumGuildBankTabs() or 0 do
+                    if select(3, GetGuildBankTabInfo(tab)) then guildAsked = guildAsked + 1 end
+                    QueryGuildBankTab(tab)
+                end
                 setView("guild")
                 -- Blizzard's guild bank frame appears a moment later: keep it out of sight.
                 C_Timer.After(0.2, function() if win and win:IsShown() then silenceAll() end end)
@@ -1385,6 +1466,7 @@ events:SetScript("OnEvent", guard(function(_, event, arg1, arg2)
         return
     end
     if event == "GUILDBANKBAGSLOTS_CHANGED" or event == "GUILDBANK_UPDATE_MONEY" then
+        if event == "GUILDBANKBAGSLOTS_CHANGED" then guildAnswers = guildAnswers + 1 end
         if view == "guild" then requestRefresh() end
         return
     end

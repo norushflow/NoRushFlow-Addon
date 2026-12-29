@@ -8,6 +8,7 @@ Project.CreateTransmog(NRF, {
     hideTooltip = function() NRF.HideTooltip() end,
     hideAllTooltips = function() NRF.HideTooltip() end,
     panelHide = NRF.HideTooltip,
+    style = rawget(Style, "menu"), -- the windows of the Forever look (zentrale #42), nil with "bisher"
     styleBadge = Style.Button,
     badgeName = "ForeverbuddyTransmogBadge",
     frameName = "ForeverbuddyTransmogFrame",

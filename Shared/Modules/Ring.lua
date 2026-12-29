@@ -30,6 +30,8 @@ local KINDS = {spell = true, item = true, toy = RETAIL, mount = RETAIL, macro = 
 -- order; "retail = false" entries exist only there. "label" names Blizzard's localized caption.
 local QUICK = "KeybindFrames_InQuickKeybindMode"
 local SYSTEM = {
+    {id = "foreverhelper", name = tr("Helfer: Aufstellen", "Helper: Place"), forever = true, retail = false,
+        func = "NoRushFlow_OpenForeverHelper", icon = "Interface\\Icons\\Spell_Fire_Fire"},
     {id = "character", name = tr("Charakter", "Character"), button = "CharacterMicroButton", forever = true,
         needs = {QUICK, "ToggleCharacter"}, icon = "Interface\\Icons\\INV_Chest_Cloth_17"},
     {id = "professions", name = tr("Berufe", "Professions"), button = "ProfessionMicroButton", forever = true,
@@ -486,6 +488,11 @@ local function buildDisplay()
     display.label:SetPoint("CENTER", 0, -22)
     display.title = display:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     display.title:SetPoint("CENTER", 0, 20)
+    local wheel = not RETAIL and NRF.Style and NRF.Style.look and NRF.Style.menu
+    if wheel then
+        wheel.Font(display.label, 20, "", wheel.look.ink)
+        wheel.Font(display.title, 14, "", wheel.look.dim)
+    end
     for index = 1, MAX_ENTRIES do
         local icon = CreateFrame("Frame", nil, display)
         icon:SetSize(ICON_SIZE, ICON_SIZE)
@@ -503,6 +510,7 @@ local function buildDisplay()
             return texture
         end
         icon.glow = round("BACKGROUND", 5, 1, .82, 0, .95)
+        if wheel then icon.glow:SetColorTexture(wheel.look.gold[1], wheel.look.gold[2], wheel.look.gold[3], .95) end
         icon.border = round("BORDER", 2, 0, 0, 0, .9)
         icon.texture = round("ARTWORK", 0)
         icon.texture:SetTexCoord(.07, .93, .07, .93)
@@ -826,6 +834,7 @@ local function build()
     Menu = Project.AuroraMenu(NRF.Style)
     NATIVE = Project.client == "Forever"
     if NATIVE and Project.NativeMenu then Menu = Project.NativeMenu(NRF.Style) end
+    if Menu.look then NATIVE = false end -- the Forever look (zentrale #42) draws title, close button and arrows itself
     C = Menu.Color
     panel = CreateFrame("Frame", "NoRushFlowRingEditor", UIParent)
     -- New frames start shown; hidden here so the first toggle opens the editor instead of closing it.
@@ -843,6 +852,7 @@ local function build()
     local title = Menu.Text(panel, "title")
     title:SetPoint("TOPLEFT", PAD, -12)
     title:SetText("NoRushFlow · " .. tr("Ringmenü", "Ring menu"))
+    if Menu.look then title:SetPoint("TOPLEFT", PAD, -7) end
     if NATIVE then
         title:SetFontObject(GameFontNormal)
         title:ClearAllPoints()
@@ -855,6 +865,14 @@ local function build()
     local close = Menu.Close(CreateFrame("Button", nil, panel, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", NATIVE and 2 or -3, NATIVE and 1 or -3)
     close:SetScript("OnClick", function() panel:Hide() end)
+
+    if not RETAIL and NRF.ForeverHelper then
+        local helper = Menu.Button(CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
+        helper:SetSize(128, 24)
+        helper:SetPoint("RIGHT", close, "LEFT", -8, -10)
+        helper:SetText(tr("Aufstellen", "Place"))
+        helper:SetScript("OnClick", function() NRF.ForeverHelper.Open() end)
+    end
 
     -- Ring list
     local top = HEADER + 34
@@ -873,6 +891,13 @@ local function build()
         b.marker = b:CreateTexture(nil, "BACKGROUND")
         b.marker:SetAllPoints()
         b.marker:SetColorTexture(1, 1, 1, .1)
+        if Menu.look then
+            b.marker:ClearAllPoints()
+            b.marker:SetPoint("BOTTOMLEFT", 8, 0)
+            b.marker:SetPoint("BOTTOMRIGHT", -8, 0)
+            b.marker:SetHeight(1.5)
+            b.marker:SetColorTexture(unpack(C.selected))
+        end
         b.name = label(b, "body")
         b.name:SetPoint("TOPLEFT", 8, -5)
         b.name:SetPoint("RIGHT", -8, 0)

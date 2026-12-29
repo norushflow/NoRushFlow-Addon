@@ -45,21 +45,26 @@ local forever = config()
 Legacy.ImportData(forever, Legacy.Names.Forever, "1", { ForeverbuddyDB = { f = 1 }, ForeverbuddyuiDB = { u = 1 } })
 assert(forever.account.buddy.f == 1 and forever.account.ui.u == 1)
 
--- Rotation import: copied once per macro key, never again, store merged by class and spec.
-local cfg2 = config()
-local nrf = { db = {}, char = { rotations = { { key = "A" } }, rotationSerial = 2 } }
-local globals = {
-    BuddyRotationCharDB = { rotations = { { key = "A" }, { key = "B" } }, rotationSerial = 5 },
-    BuddyRotationDB = { rotationStore = { MAGE = { serial = 3, specs = { [1] = { { key = "C" } } } } } },
-}
-Legacy.ImportRotation(cfg2, nrf, globals)
-assert(#nrf.char.rotations == 2 and nrf.char.rotations[2].key == "B")
-assert(nrf.char.rotations[2] ~= globals.BuddyRotationCharDB.rotations[2], "copied, not shared")
-assert(nrf.char.rotationSerial == 5)
-assert(nrf.db.rotationStore.MAGE.specs[1][1].key == "C" and nrf.db.rotationStore.MAGE.serial == 3)
-assert(cfg2.character.rotationImported.A and cfg2.character.rotationImported.B)
-nrf.char.rotations = { { key = "A" } }
-Legacy.ImportRotation(cfg2, nrf, globals)
-assert(#nrf.char.rotations == 1, "already imported keys are not copied again")
+-- BuddyRotation: nothing is copied. Only sequences of this character that NoRushFlow lacks count.
+assert(not Legacy.ImportRotation, "the automatic import is gone")
+local function sequence(key, label, spell, extra)
+    local entry = { key = key, label = label, steps = { { name = spell, repeats = 2 } } }
+    for name, value in pairs(extra or {}) do entry[name] = value end
+    return entry
+end
+local function store(...) return { rotationStore = { MAGE = { serial = 3, specs = { [1] = { ... } } } } } end
+local function missing(globals, own, class) return Legacy.MissingRotations(globals, own or {}, class or "MAGE") end
+local fire = sequence("BuddyRot1", "Feuer", "Feuerball")
+assert(missing({ BuddyRotationDB = store(fire) }))
+assert(not missing({ BuddyRotationDB = store(fire) }, nil, "ROGUE"), "sequences of other classes are not this character's")
+assert(not missing({ BuddyRotationDB = store(fire) }, store(sequence("NRFRot7", "Neu", "Feuerball"))), "same steps")
+assert(not missing({ BuddyRotationDB = store(fire) }, store(sequence("BuddyRot1", "Feuer", "Frostblitz"))), "copied by 1.5.0, edited since")
+assert(missing({ BuddyRotationDB = store(fire) }, store(sequence("BuddyRot1", "Frost", "Frostblitz"))), "same macro name, other sequence")
+assert(not missing({ BuddyRotationDB = store(sequence("A", "S", "X", { preset = "damage" })) }), "untouched defaults do not count")
+assert(missing({ BuddyRotationDB = store(sequence("A", "S", "X", { preset = "damage", presetCustom = true })) }))
+assert(missing({ BuddyRotationCharDB = { rotations = { fire } } }))
+assert(not missing({ BuddyRotationCharDB = { rotations = { fire }, rotationsMigrated = true } }))
+for _, broken in ipairs({ {}, { BuddyRotationDB = 1, BuddyRotationCharDB = "x" }, { BuddyRotationDB = { rotationStore = { MAGE = 1 } } },
+    { BuddyRotationDB = store(1, {}, { steps = {} }), BuddyRotationCharDB = { rotations = 3 } } }) do assert(not missing(broken)) end
 
 print("test_boot: ok")

@@ -1,0 +1,47 @@
+local _, Project = ...
+Project.Register("Retail", "NRF", function(_, NRF)
+local B, M = NRF.Bars, NRF.MacroTools
+local function tr(de, en) return GetLocale() == "deDE" and de or Project.Inline(de, en) end
+local L = {
+    clean = tr("NoRushFlow-/BuddyReport-Reste bereinigen", "Clean up NoRushFlow/BuddyReport leftovers"),
+    all = tr("Alle Makros dieses Charakters löschen", "Delete all macros for this character"),
+    restore = tr("Sicherung wiederherstellen", "Restore backup"),
+    tab = tr("Öffne den Reiter für Charaktermakros und wähle eine Vorschau.", "Open the character macros tab and choose a preview."),
+    api = tr("Makrozugriff nicht sicher. Nur Vorschau.", "Macro access uncertain. Preview only."),
+    blocked = tr("Makroaktion gesperrt.", "Macro action blocked."),
+    combat = tr("Im Kampf. Nur Vorschau.", "In combat. Preview only."),
+    special = tr("Sonderleiste oder andere Leistenseite. Nur Vorschau.", "Special bar or another action page. Preview only."),
+    cursor = tr("Cursor belegt oder nicht prüfbar. Nur Vorschau.", "Cursor occupied or unavailable. Preview only."),
+    popup = tr("Makrodialog offen oder nicht prüfbar. Nur Vorschau.", "Macro dialog open or unavailable. Preview only."),
+    clickMode = tr("Klickbindungen werden bearbeitet. Nur Vorschau.", "Editing click bindings. Preview only."),
+    editor = tr("Makroauswahl oder Editor nicht prüfbar. Nur Vorschau.", "Cannot verify the selection or editor. Preview only."),
+    editing = tr("Ungespeicherter Text. Die Vorschau zeigt gespeicherte Makros.", "Unsaved text. Preview shows saved macros."),
+    identity = tr("Charakter oder Bereich nicht eindeutig.", "Cannot verify character or scope."),
+    capture = tr("Sicherung gesperrt. Name, Text oder gewähltes Symbol nicht prüfbar.", "Cannot back up the name, text or selected icon safely."),
+    slots = tr("Leistenplätze nicht vollständig prüfbar.", "Cannot verify all action slots."),
+    bindings = tr("Tasten oder Klickbindungen nicht prüfbar.", "Cannot verify keys or click bindings."),
+    bound = tr("Tasten- oder Klickbindung geschützt", "Key or click binding protected"),
+    duplicate = tr("Namenskonflikt", "Name conflict"),
+    unknown = tr("Herkunft nicht belegt", "Ownership unverified"),
+    linked = tr("Noch verknüpft", "Still linked"),
+    edited = tr("Text oder Symbol weicht ab", "Text or icon differs"),
+    used = tr("Auf Leiste", "On action bar"),
+    orphanPreview = tr("Verwaist", "Orphaned"),
+    orphan = tr("Verwaist · löschen", "Orphaned · delete"),
+    remove = tr("Löschen", "Delete"),
+    present = tr("Schon vorhanden", "Already present"),
+    full = tr("Zu wenig freie Makroplätze", "Not enough free macro slots"),
+    noBackup = tr("Keine offene Sicherung", "No pending backup"),
+    stale = tr("Daten geändert. Vorschau erneuern.", "Data changed. Refresh preview."),
+    stopped = tr("Vorgang gestoppt. Makros und Sicherung prüfen.", "Stopped. Check macros and backup."),
+    done = tr("Abgeschlossen", "Completed"),
+    preview = tr("Vorschau", "Preview"),
+    saved = tr("WoW speichert die Sicherung erst beim Ausloggen oder mit /reload auf dem Gerät. Sie stellt nur Makros wieder her. Leistenplätze bleiben leer.",
+        "WoW saves the backup to disk on logout or /reload. It restores macros only. Action slots stay empty."),
+    unsupported = tr("BuddyReport bleibt erhalten. Kein eigenes Format belegt.", "BuddyReport stays. No verified macro format."),
+    summary = tr("%d Makros · %d ausgewählt · %d Leistenplätze", "%d macros · %d selected · %d action slots"),
+    bar = tr("Leiste", "Bar"),
+    confirm = tr("Reste löschen", "Delete leftovers"),
+}
+M.Text = L
+end)

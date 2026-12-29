@@ -5,6 +5,7 @@ local Style = UI.Style
 -- Do not instantiate Blizzard's CastingBarMixin in addon execution: it branches
 -- on restricted interruptibility/timestamps. Native duration widgets handle time.
 local Color = Style.Color
+local look = Style.look
 local function showTime(frame)
     -- Secret remaining times may go straight to a font string, never into Lua arithmetic.
     frame.timeText:SetFormattedText("%.1f s", frame.duration:GetRemainingDuration())
@@ -18,14 +19,54 @@ local function tick(frame, elapsed)
         frame:SetScript("OnUpdate", nil)
     end
 end
+-- The cast of the Forever look: icon, name and time in one row, below them a fine line with a small diamond at its end.
+local CAST = {
+    large = {height = 35, icon = 29, left = 39, text = 11, name = 18, time = 15.5, room = 48, line = 3, spark = 8},
+    small = {height = 26, icon = 24.5, left = 31, text = 8.5, name = 16, time = 14.5, room = 40, line = 2, spark = 7},
+}
+local function lookCast(frame, width, face)
+    look.Ground(frame, "Shade", look.shade, 18, 11)
+    frame.icon = frame:CreateTexture(nil, "ARTWORK")
+    frame.icon:SetPoint("TOPLEFT")
+    frame.icon:SetSize(face.icon, face.icon)
+    frame.icon:SetTexCoord(.07, .93, .07, .93)
+    frame.fill:ClearAllPoints()
+    frame.fill:SetPoint("TOPLEFT", face.left, 1 - face.icon + face.line)
+    frame.fill:SetSize(width - face.left, face.line)
+    Style.Bar(frame.fill)
+    local rest = frame.fill:CreateTexture(nil, "BACKGROUND")
+    rest:SetAllPoints(frame.fill)
+    rest:SetColorTexture(unpack(look.track))
+    frame.spark = look.Shape(frame.fill, "Diamond", face.spark, look.spark, "OVERLAY", 2)
+    frame.spark:SetPoint("CENTER", frame.fill:GetStatusBarTexture(), "RIGHT", 0, 0)
+    frame.label = Style.Label(frame, face.name)
+    frame.label:SetPoint("LEFT", frame, "TOPLEFT", face.left, -face.text)
+    frame.label:SetWidth(width - face.left - face.room)
+    frame.timeText = Style.Label(frame, face.time, look.linen)
+    frame.timeText:SetPoint("RIGHT", frame, "TOPRIGHT", 0, -face.text - (face.name - face.time) * .36)
+end
+-- A cast that cannot be interrupted is steel grey. The answer may be restricted, then the client picks the colour.
+local function paintLocked(frame, locked, color)
+    if UI.Public(locked) then
+        if locked then frame.fill:SetStatusBarColor(unpack(look.locked)) end
+        return
+    end
+    local texture = frame.fill:GetStatusBarTexture()
+    if texture and texture.SetVertexColorFromBoolean and CreateColor then
+        pcall(texture.SetVertexColorFromBoolean, texture, locked, CreateColor(unpack(look.locked)), CreateColor(unpack(color)))
+    end
+end
 function UI.CreateCastBar(parent, unit, width, height, managed)
     local own = unit == "player"
+    local full = look and not managed
+    local face = full and (own and CAST.large or CAST.small)
     local track = own and 5 or 4
     local font = own and 15 or 13
     local frame = CreateFrame("Frame", nil, parent)
-    frame:SetSize(width, math.max(height or 0, own and 27 or 23))
+    frame:SetSize(width, face and face.height or math.max(height or 0, own and 27 or 23))
     frame.unit = unit
     frame.fill = CreateFrame("StatusBar", nil, frame)
+    if face then lookCast(frame, width, face) else
     frame.fill:SetPoint("BOTTOMLEFT")
     frame.fill:SetPoint("BOTTOMRIGHT")
     frame.fill:SetHeight(track)
@@ -36,21 +77,22 @@ function UI.CreateCastBar(parent, unit, width, height, managed)
     frame.spark:SetPoint("CENTER", frame.fill:GetStatusBarTexture(), "RIGHT", 0, 0)
     frame.label = UI.Text(frame, font, "TOPLEFT", nil, 0, 0, Color.text)
     frame.label:SetWidth(width - 62)
+    end
     frame.label:SetWordWrap(false)
     frame.label:SetJustifyH("LEFT")
-    frame.timeText = UI.Text(frame, font, "TOPRIGHT", nil, 0, 0, Color.text)
+    if not full then frame.timeText = UI.Text(frame, font, "TOPRIGHT", nil, 0, 0, Color.text) end
     local function refresh()
         frame:SetScript("OnUpdate", nil)
         frame.duration = nil
         frame.timeText:SetText("")
         local unit = frame.unit
-        local name, _, _, _, _, _, _, locked, _, castBarID = UnitCastingInfo(unit)
+        local name, _, art, _, _, _, _, locked, _, castBarID = UnitCastingInfo(unit)
         local channel, empowered = false, false
         if not UI.Public(castBarID) then frame:Hide(); return end
         if not castBarID then
-            local channelName, _, _, _, _, _, channelLocked, _, isEmpowered, _, channelID = UnitChannelInfo(unit)
+            local channelName, _, channelArt, _, _, _, channelLocked, _, isEmpowered, _, channelID = UnitChannelInfo(unit)
             if not UI.Public(channelID) or not channelID then frame:Hide(); return end
-            locked = channelLocked
+            locked, art = channelLocked, channelArt
             name, channel, empowered = channelName, true, UI.Public(isEmpowered) and isEmpowered
         end
         -- Preserve native shield and alerts for uninterruptible or restricted casts.
@@ -63,8 +105,13 @@ function UI.CreateCastBar(parent, unit, width, height, managed)
         -- A duration may itself be secret. Forward it without a boolean test.
         frame.fill:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate,
             channel and not empowered and Enum.StatusBarTimerDirection.RemainingTime or Enum.StatusBarTimerDirection.ElapsedTime)
-        local color = channel and (empowered and Color.danger or Color.success) or Color.gold
+        local color = channel and (empowered and Color.danger or Color.success) or Color.cast
+        if full then color = channel and (empowered and look.empower or look.channel) or look.cast end
         frame.fill:SetStatusBarColor(unpack(color))
+        if full then
+            if not own then paintLocked(frame, locked, color) end
+            pcall(frame.icon.SetTexture, frame.icon, art)
+        end
         frame.label:SetText(name)
         if UI.Public(duration) then
             frame.duration = duration
@@ -78,6 +125,10 @@ function UI.CreateCastBar(parent, unit, width, height, managed)
     if managed then frame:Hide(); return frame end
     for _, event in ipairs({"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_EMPOWER_START", "UNIT_SPELLCAST_EMPOWER_STOP", "UNIT_SPELLCAST_EMPOWER_UPDATE"}) do
         frame:RegisterUnitEvent(event, unit)
+    end
+    if full and not own then
+        pcall(frame.RegisterUnitEvent, frame, "UNIT_SPELLCAST_INTERRUPTIBLE", unit)
+        pcall(frame.RegisterUnitEvent, frame, "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", unit)
     end
     frame:RegisterEvent("PLAYER_ENTERING_WORLD")
     if unit == "target" then frame:RegisterEvent("PLAYER_TARGET_CHANGED") end

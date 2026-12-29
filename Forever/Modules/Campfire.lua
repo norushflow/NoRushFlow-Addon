@@ -113,8 +113,11 @@ local function create()
     b.icon:SetPoint("CENTER")
     b.icon:SetTexture(FALLBACK_ICON)
     b.icon:SetTexCoord(.08, .92, .08, .92)
+    local style = NRF.Style and (NRF.Style.menu or NRF.Style)
+    local look = style and style.look
     -- Round icon: a mask texture stays applied when the icon changes (SetMask does not).
-    if b.CreateMaskTexture and b.icon.AddMaskTexture then
+    if look then -- square, no mask
+    elseif b.CreateMaskTexture and b.icon.AddMaskTexture then
         local mask = b:CreateMaskTexture()
         mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         mask:SetAllPoints(b.icon)
@@ -123,7 +126,7 @@ local function create()
         b.icon:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask")
     end
     b.rim = texture(b, "OVERLAY", "BeaconRing", 66, RIM, 1)
-    texture(b, "HIGHLIGHT", "BeaconRing", 66, GOLD, .9, "ADD")
+    local light = texture(b, "HIGHLIGHT", "BeaconRing", 66, GOLD, .9, "ADD")
 
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     b.label:SetPoint("TOP", b, "BOTTOM", 0, -6)
@@ -134,14 +137,34 @@ local function create()
     b.sub:SetPoint("TOP", b.label, "BOTTOM", 0, -2)
     b.sub:SetText(tr("Lagerfeuer", "Campfire"))
     b.sub:SetTextColor(.78, .72, .60)
+    if look then
+        style.Font(b.label, "heading", "", look.ink)
+        style.Font(b.sub, "small", "", look.linen)
+        -- A slot like the ones of the action bars instead of the glowing coin; only a faint warmth stays behind it.
+        plate:SetTexture(style.WHITE)
+        plate:SetSize(46, 46)
+        plate:SetVertexColor(look.field[1], look.field[2], look.field[3], look.field[4])
+        b.icon:SetSize(42, 42)
+        local frame = CreateFrame("Frame", nil, b)
+        frame:SetPoint("TOPLEFT", plate, "TOPLEFT")
+        frame:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT")
+        frame:EnableMouse(false)
+        style.Border(frame, look.edge, "OVERLAY")
+        b.halo:Hide()
+        b.rim:Hide()
+        light:Hide()
+        b.glow:SetSize(110, 110)
+        b.label:ClearAllPoints()
+        b.label:SetPoint("TOP", plate, "BOTTOM", 0, -5)
+    end
 
     -- Breathing light; the fade-in plays on every appearance.
     local breathe = b:CreateAnimationGroup()
     breathe:SetLooping("BOUNCE")
     local pulse = breathe:CreateAnimation("Alpha")
     pulse:SetTarget(b.glow)
-    pulse:SetFromAlpha(.35)
-    pulse:SetToAlpha(.75)
+    pulse:SetFromAlpha(look and .12 or .35)
+    pulse:SetToAlpha(look and .30 or .75)
     pulse:SetDuration(1.6)
     pulse:SetSmoothing("IN_OUT")
     local halo = breathe:CreateAnimation("Scale")

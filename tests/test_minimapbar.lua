@@ -17,6 +17,12 @@ local function stub(extra)
 end
 local function run(client)
     local button, header = stub(), stub()
+    -- Follow The Arrow's button (zentrale #72) next to a map marker whose name also contains "arrow".
+    local function child(name)
+        return stub({GetName = function() return name end, IsObjectType = function(_, kind) return kind == "Button" end,
+            GetWidth = function() return 32 end, GetHeight = function() return 32 end})
+    end
+    local fta, marker = child("FollowTheArrowMinimapButton"), child("SomeArrowMinimapButton")
     local box = stub({PlayerCoords = stub({SetAlpha = function(self, a) rawset(self, "alpha", a) end})})
     box.GetScale = function() return 1 end
     header.GetPoint = function() return "TOP" end
@@ -32,7 +38,7 @@ local function run(client)
         InCombatLockdown = function() return false end,
         C_Timer = {After = function(_, f) timers[#timers + 1] = f end},
         C_AddOns = {IsAddOnLoaded = function() return false end},
-        Minimap = stub(), MinimapCluster = {ZoneTextButton = header, MinimapContainer = box,
+        Minimap = stub({GetChildren = function() return fta, marker end}), MinimapCluster = {ZoneTextButton = header, MinimapContainer = box,
             Tracking = stub({GetWidth = function() return 20 end})}, UIParent = stub(),
         LibStub = function() return {GetButtonList = function() return {"Test"} end} end,
         LibDBIcon10_Test = button, hooksecurefunc = function() end, GetLocale = function() return "enUS" end,
@@ -59,6 +65,8 @@ local function run(client)
     assert(UI.MinimapBar.IsEnabled())
     local bar = assert(created.NoRushFlowMinimapBar, client .. ": no strip")
     assert(rawget(button, "point") and button.point[2] == bar, client .. ": button not collected")
+    assert(rawget(fta, "point") and fta.point[2] == bar, client .. ": Follow The Arrow not collected")
+    assert(not rawget(marker, "point"), client .. ": map marker collected")
     for _, f in ipairs(frames) do
         if rawget(f, "scripts") then f.scripts.OnEvent(f, "PLAYER_ENTERING_WORLD") end
     end

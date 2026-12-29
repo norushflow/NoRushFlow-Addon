@@ -1,6 +1,6 @@
--- Watch-list ownership, legacy data, quest item safety and recycled enemy plates.
+-- Watch-list ownership, legacy data, secure quest items, the saved choice and recycled enemy plates.
 local combat, item, panel, listener, secret = false,nil,nil,nil,{}
-local texts = {}
+local texts, buttons, messages = {}, {}, {}
 local function widget()
     local f = {alpha=1,visible=true}
     function f:SetShown(on) self.visible=on end
@@ -15,12 +15,16 @@ local function widget()
     function f:SetText(s) self.text=s; texts[s]=true end
     function f:GetStringHeight() return 16 end
     function f:GetHeight() return 1200 end
+    function f:GetScale() return 1 end
+    function f:GetWidth() return 338 end
+    function f:GetParent() return self.parent end
+    function f:SetParent(p) self.parent=p end
     function f:GetEffectiveScale() return 1.2 end
     function f:SetStatusBarColor(r,g,b) self.r,self.g,self.b=r,g,b end
     function f:SetValue(v) self.value=v end
     f.CreateTexture=widget
     return setmetatable(f,{__index=function(_,k)
-        if k:match("^Set") or k:match("^Enable") or k:match("^Register") then return function() end end
+        if k:match("^Set") or k:match("^Enable") or k:match("^Register") or k:match("^Clear") then return function() end end
     end})
 end
 local world,plate,bar = widget(),widget(),widget()
@@ -34,9 +38,25 @@ plate.UnitFrame.CastBarsContainer.castBar.BorderShield=widget()
 local env=setmetatable({
     UIParent=world, unpack=unpack or table.unpack, GetLocale=function() return "deDE" end,
     InCombatLockdown=function() return combat end,
-    CreateFrame=function(kind)
+    CreateFrame=function(kind,name,parent,template)
         local f=widget()
-        if kind=="Button" then panel=f elseif kind=="Frame" then listener=f end
+        f.name,f.parent,f.template,f.attributes=name,parent,template,{}
+        if kind=="Button" then
+            buttons[#buttons+1]=f
+            panel=panel or f
+            if template=="SecureActionButtonTemplate" then
+                -- The client refuses all of this in combat.
+                for _,key in ipairs({"Show","Hide","SetPoint","ClearAllPoints","SetAttribute"}) do
+                    local original=f[key]
+                    f[key]=function(self,a,b,...)
+                        assert(not combat,"protected "..key)
+                        if key=="SetAttribute" then self.attributes[a]=b end
+                        if key=="SetPoint" then self.at={a,b,...} end
+                        if original then return original(self,a,b,...) end
+                    end
+                end
+            end
+        elseif kind=="Frame" then listener=f end
         return f
     end,
     C_SuperTrack={GetSuperTrackedQuestID=function() return 22 end},
@@ -47,7 +67,7 @@ local env=setmetatable({
         GetTitleForQuestID=function(id) return "Test "..id end,
         GetQuestObjectives=function() return {{text="Wolves: 3/7"},{text="4/4 Deer",finished=true}} end,
     },
-    GetQuestLogSpecialItemInfo=function() return item end,
+    GetQuestLogSpecialItemInfo=function(index) if index==1 and item then return item,55,1,false end end,
     C_NamePlate={GetNamePlateForUnit=function() return plate end},
     UnitName=function() return "Wolf" end, UnitLevel=function() return 10 end,
     UnitIsUnit=function() return true end, UnitCanAttack=function() return true end,
@@ -56,17 +76,20 @@ local env=setmetatable({
     C_Timer={After=function(_,fn) fn() end},
 },{__index=_G})
 env._G=env
-local UI={Public=function(v) return v~=secret end, Text=widget, Style={
-    Text=widget, Font=function() end, Color={gold={1,.85,.55},success={.5,1,.8},danger={.97,.53,.45}}}}
+local UI={Message=function(text) messages[#messages+1]=text end, Public=function(v) return v~=secret end, Text=widget, Style={
+    Text=widget, Font=function() end, Icon=function() end, Color={text={1,1,1},gold={1,.85,.55},success={.5,1,.8},danger={.97,.53,.45},rule={1,.85,.55,.42},veil={.03,.07,.09,1},plate={},plateRim={},cast={1,.85,.55},neutral={1,.85,.55}}}}
 local settings={}
 local function loadHUD(name)
     local file="Forever/Modules/HUD/"..name..".lua"
     local chunk=setfenv and setfenv(assert(loadfile(file)),env) or assert(loadfile(file,"t",env))
-    chunk("NoRushFlow",{Register=function(_,_,fn) fn("NoRushFlow",UI,{account={ui=settings}}) end})
+    chunk("NoRushFlow",{Inline=function(_,en) return en end,GuideStyle=UI.Style,GuideBar={Release=function() return true end},GuideArrow={Skin=function() end,Release=function() end,Side=function() end},Register=function(_,_,fn) fn("NoRushFlow",UI,{account={ui=settings}}) end})
 end
 loadHUD("Quests")
 loadHUD("GuideNavigation")
 local native=widget()
+native.hooks={}
+function native:HookScript(k,v) self.hooks[k]=v end
+function env.itemButton() for _,b in ipairs(buttons) do if b.template=="SecureActionButtonTemplate" then return b end end end
 env.ObjectiveTrackerFrame=native
 local function update() UI.GuideNavigation(nil,false) end
 UI.StartQuests(update)
@@ -85,16 +108,130 @@ panel:OnClick("RightButton")
 assert(native.visible and not panel.visible)
 UI.ToggleQuests()
 assert(not native.visible and panel.visible)
-item="item"
+assert(settings.questTracker==nil and #messages==2)
+combat=true
+UI.ToggleQuests()
+assert(panel.visible and settings.questTracker==nil,"no change in combat")
+combat=false
+-- A usable item no longer hands the whole list to Blizzard: it gets a secure button of its own.
+item="|Hitem:4711::|h[Horn]|h"
 update()
-assert(native.visible and not panel.visible)
+local use=env.itemButton()
+assert(panel.visible and not native.visible and use and use.visible)
+assert(use.attributes.type1=="item" and use.attributes.item1=="item:4711" and use.parent==world and use.at[2]==world)
+assert(UI.QuestItemPosition()>36+338+8)
+combat=true
 item=nil
+events:OnEvent("PLAYER_REGEN_DISABLED")
+panel:OnClick("LeftButton")
+assert(use.visible,"secure buttons rest until combat ends")
+combat=false
+panel:OnClick("LeftButton")
+update()
+assert(not use.visible and panel.visible)
+item=secret
+update()
+assert(panel.visible and not use.visible,"unreadable item: list stays, no button")
+item="|Hitem:4711::|h[Horn]|h"
+update()
+assert(use.visible)
+UI.ShowQuestSummary(true,true)
+assert(not use.visible,"Zygor has its own item bar")
+UI.ShowQuestSummary(false)
+update()
+-- One quest without a title does not cost the others.
+local titleOf=env.C_QuestLog.GetTitleForQuestID
+env.C_QuestLog.GetTitleForQuestID=function(id) if id~=11 then return titleOf(id) end end
+update()
+assert(panel.visible and not native.visible)
+env.C_QuestLog.GetTitleForQuestID=titleOf
+item=nil
+update()
+-- Titles: details, chat link, tracking, focus. The same with and without Zygor.
+local calls={}
+env.QuestMapFrame_OpenToQuestDetails=function(id) calls.open=id end
+env.C_QuestLog.RemoveQuestWatch=function(id) calls.remove=id end
+env.C_SuperTrack.SetSuperTrackedQuestID=function(id) calls.track=id end
+local shift,chat=false,false
+env.IsModifiedClick=function(what) return what=="QUESTWATCHTOGGLE" and shift end
+env.ChatFrameUtil={TryInsertQuestLinkForQuestID=function(id) if chat then calls.link=id return true end end}
+local function titles()
+    local list={}
+    for _,b in ipairs(buttons) do if b.quest and b.visible then list[#list+1]=b end end
+    return list
+end
+for _,guide in ipairs({false,true}) do
+    if guide then UI.ShowQuestSummary(true,true) else update() end
+    local list=titles()
+    local b=list[#list]
+    assert(b and b.quest.id==22 and b.parent==panel)
+    b:OnClick("LeftButton")
+    assert(calls.open==22 and calls.remove==nil)
+    b:OnClick("RightButton")
+    assert(calls.track==0)
+    env.C_SuperTrack.GetSuperTrackedQuestID=function() return 11 end
+    b:OnClick("RightButton")
+    assert(calls.track==22)
+    env.C_SuperTrack.GetSuperTrackedQuestID=function() return 22 end
+    chat=true b:OnClick("LeftButton") chat=false
+    assert(calls.link==22)
+    shift=true b:OnClick("LeftButton") shift=false
+    assert(calls.remove==22)
+    calls={}
+    combat=true
+    local before=#messages
+    b:OnClick("LeftButton")
+    assert(not calls.open and #messages==before+1,"the quest log is protected in combat")
+    combat=false
+    UI.ShowQuestSummary(false)
+end
+-- Finished automatic quests are handed in with a click, as in Blizzard's list.
+env.C_QuestLog.IsComplete=function() return true end
+env.C_QuestLog.GetInfo=function() return {isAutoComplete=true} end
+env.ShowQuestComplete=function(id) calls.complete=id end
+update()
+local list=titles()
+list[#list]:OnClick("LeftButton")
+assert(calls.complete==22 and not calls.open)
+env.C_QuestLog.IsComplete,env.C_QuestLog.GetInfo=nil,nil
+-- Blizzard's tracker in its default place sits in the right column and comes back there.
+local column=widget()
+env.RightManagedFrameContainer=column
+native.parent=column
+native:Show()
+update()
+assert(native.parent~=column and native.parent~=world and not native.visible,"out of the managed column")
+native:Show() -- Blizzard updates its list: still below the hidden parent
+assert(not native.parent.visible)
+-- An Edit Mode layout puts it back under its own parent. It leaves again at once, without a quest event (zentrale #52).
+for _,parent in ipairs({column,world}) do
+    native.parent=parent
+    native:Show()
+    native.hooks.OnShow(native)
+    assert(native.parent~=parent and not native.parent.visible and not native.visible and panel.visible,"two trackers")
+end
+-- In combat and in Edit Mode nothing moves. The end of the fight redraws anyway.
+combat=true native.parent=column native:Show() native.hooks.OnShow(native)
+assert(native.parent==column and native.visible)
+combat=false
+env.EditModeManagerFrame=widget() native.hooks.OnShow(native)
+assert(native.parent==column and native.visible)
+env.EditModeManagerFrame=nil
+update()
+assert(native.parent~=column and not native.visible)
+UI.ToggleQuests()
+assert(settings.questTracker=="blizzard" and native.parent==column and native.visible and not panel.visible)
+native.hooks.OnShow(native)
+assert(native.parent==column and native.visible,"Blizzard's tracker was chosen")
+UI.ToggleQuests()
+assert(settings.questTracker==nil and panel.visible and not native.visible)
+native.parent=nil
+env.RightManagedFrameContainer=nil
 loadHUD("Guide")
 local z={name="ZygorGuidesViewerForever",IsForever=true,Frame=widget(),CurrentGuide={},CurrentStep={},
     db={profile={hidetracker=true}}}
 env.ZGV=z
 env.ObjectiveTrackerFrame=nil
-UI.ToggleQuests()
 UI.SetGuideMode(false)
 assert(settings.compactGuide==false and panel.visible)
 UI.GuideNavigation(z,true)

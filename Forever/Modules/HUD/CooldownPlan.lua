@@ -8,8 +8,8 @@ local function priority()
     local _, class = UnitClass("player")
     local extras = rotation and rotation.RotationExtras
     local core, tools = {}, {}
-    if rotation and rotation.ForeverCooldownTemplate then
-        local template, _, heals = rotation.ForeverCooldownTemplate()
+    if rotation and rotation.RotationTemplate then
+        local template, _, heals = rotation.RotationTemplate()
         local function add(list)
             for _, entry in ipairs(list or {}) do
                 for _, id in ipairs(type(entry) == "table" and entry or {entry}) do
@@ -19,6 +19,7 @@ local function priority()
         end
         if template then
             add(template.cycle)
+            add(template.priority)
             add(template.cd)
             add(template.once)
         end

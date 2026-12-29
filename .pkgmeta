@@ -6,6 +6,7 @@ ignore:
   - CLAUDE.md
   - README.md
   - RELEASE_NOTES.md
+  - ABGLEICH.md
   - tests
   - tools
   - dist

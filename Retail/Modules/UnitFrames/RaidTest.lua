@@ -31,31 +31,19 @@ function UI.RaidTest(argument)
             local cell = CreateFrame("Frame", nil, panel)
             local size = UI.GroupCell
             cell:SetSize(size.width, size.height)
-            UI.CreateGroupMeters(cell, size.width, size.height)
-            local color = RAID_CLASS_COLORS[classes[(i-1)%#classes+1]] or {r=.2,g=.6,b=.8}
-            local health, power = cell.health, cell.power
-            health:SetStatusBarColor(color.r, color.g, color.b)
-            health:SetMinMaxValues(0, 100)
+            local overlay = UI.CreateRaidCard(cell, size.width, size.height)
+            local class = classes[(i-1)%#classes+1]
+            UI.SetRaidClass(cell, RAID_CLASS_COLORS[class])
             local percent = 100 - ((i*7)%45)
-            health:SetValue(percent)
-            if cell.bodyFill then
-                cell.bodyFill:SetStatusBarColor(unpack(UI.Kompakt.pal.bodyFill))
-                cell.bodyFill:SetMinMaxValues(0, 100)
-                cell.bodyFill:SetValue(percent)
-            end
-            local overlay = CreateFrame("Frame", nil, cell)
-            overlay:SetAllPoints(cell)
-            overlay:SetFrameLevel(health:GetFrameLevel()+1)
-            local size = UI.Kompakt.Size("group")
-            local name = UI.UnitText(overlay, size, "TOPLEFT", 4, -9)
-            name:SetPoint("RIGHT", overlay, "RIGHT", -3, 0)
-            name:SetJustifyH("LEFT")
-            name:SetWordWrap(false)
-            name:SetFormattedText(i == 1 and "Crennhildur" or "Raid %02d", i)
-            -- Like the live cards: the percentage only below full health.
-            local label = UI.UnitText(overlay, size, "BOTTOMRIGHT", -3, 6, .86, .93, .88)
-            label:SetFormattedText("%d%%", percent)
-            label:SetShown(percent < 100)
+            cell.health:SetMinMaxValues(0, 100)
+            cell.health:SetValue(percent)
+            local tank = i == 1 or i == 6
+            local healer = class == "PRIEST" or class == "PALADIN" or class == "DRUID"
+            cell.role:SetText(tank and "T" or healer and "+" or "")
+            cell.name:SetFormattedText(i == 1 and "Crennhildur" or "Raid %02d", i)
+            cell.percent:SetFormattedText("%d%%", percent)
+            cell.percent:SetShown(percent < 100)
+            local power = cell.power
             power:SetStatusBarColor(.15, .55, 1)
             power:SetValue(1)
             -- Static sample debuffs only; preview never registers live unit auras.
@@ -73,16 +61,13 @@ function UI.RaidTest(argument)
         panel:RegisterEvent("PLAYER_REGEN_DISABLED")
         panel:SetScript("OnEvent", function(self) self:Hide() end)
     end
-    local scale, rows, _, columns, vertical = UI.RaidLayout(count)
-    -- Like the live grid: five cards per column, more columns grow to the left.
-    scale, columns, rows, vertical = 1, math.ceil(count / 5), math.min(5, count), true
+    local scale = UI.RaidSlotScale(count)
     local step = UI.GroupCell
-    panel:SetSize((columns*step.stepX-3)*scale, (rows*step.stepY-2)*scale)
+    local columns, rows = math.ceil(count / 5), math.min(5, count)
+    panel:SetSize(((columns-1)*step.stepX + step.width)*scale, ((rows-1)*step.stepY + step.height)*scale)
     for i, cell in ipairs(panel.cells) do
         cell:SetScale(scale)
-        cell:ClearAllPoints()
-        local column, row = UI.RaidCell(i, vertical, columns, rows)
-        cell:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -column*step.stepX, -row*step.stepY)
+        UI.PlaceRaidCell(cell, panel, i)
         if i <= count then cell:Show() else cell:Hide() end
     end
     panel:Show()

@@ -1,0 +1,233 @@
+Client	ID	Klasse	Name	Aktion	Muster
+Retail	R-192058-B	SHAMAN	Totem der Energiespeicherung	Ersetzen	[@cursor] <S>
+Retail	R-192058-K	-	Totem der Energiespeicherung	Kein Einbau	-
+Retail	R-57994-MO	-	Windstoß	Kein Einbau	-
+Retail	R-57994-Z	-	Windstoß	Kein Einbau	-
+Retail	R-57994-MT	-	Windstoß	Kein Einbau	-
+Retail	R-57994-P	-	Windstoß	Kein Einbau	-
+Retail	R-370-MO	-	Reinigen	Kein Einbau	-
+Retail	R-370-Z	-	Reinigen	Kein Einbau	-
+Retail	R-370-P	-	Reinigen	Kein Einbau	-
+Retail	R-378773-MO	SHAMAN	Großes Reinigen	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-8004-H	SHAMAN	Heilende Woge	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Retail	R-77472-H	SHAMAN	Welle der Heilung	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Retail	R-61882-B	-	Erdbeben	Kein Einbau	-
+Retail	R-974-PF	SHAMAN	Erdschild	Nur Extra	[@focus,help,nodead] <S>
+Retail	R-51886-FH	SHAMAN	Geistläuterung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-77130-FH	SHAMAN	Geistreinigung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-73920-S	SHAMAN	Heilender Regen	Nur Extra	[@player] <S>
+Retail	R-73920-B	SHAMAN	Heilender Regen	Ersetzen	[@cursor] <S>
+Retail	R-1064-FH	SHAMAN	Kettenheilung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-61295-FH	SHAMAN	Springflut	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-2484-B	SHAMAN	Totem der Erdbindung	Ersetzen	[@cursor] <S>
+Retail	R-2484-S	SHAMAN	Totem der Erdbindung	Nur Extra	[@player] <S>
+Retail	R-98008-B	SHAMAN	Totem der Geistverbindung	Ersetzen	[@cursor] <S>
+Retail	R-51485-B	SHAMAN	Totem des Erdgriffs	Ersetzen	[@cursor] <S>
+Retail	R-192077-S	SHAMAN	Totem des Windsturms	Ersetzen	[@player] <S>
+Retail	R-192077-B	-	Totem des Windsturms	Kein Einbau	-
+Retail	R-51514-MO	SHAMAN	Verhexen	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-444995-B	SHAMAN	Wogendes Totem	Ersetzen	[@cursor] <S>
+Retail	R-116844-B	MONK	Ring des Friedens	Ersetzen	[@cursor] <S>
+Retail	R-116844-K	-	Ring des Friedens	Kein Einbau	-
+Retail	R-115078-MO	MONK	Paralyse	Nur Extra	[@mouseover,harm,nodead] <S>
+Retail	R-115078-Z	MONK	Paralyse	Ersetzen	[@target,harm,nodead] <S>
+Retail	R-115078-P	MONK	Paralyse	Nur Extra	[@focus,harm,nodead] <S>
+Retail	R-116670-H	MONK	Beleben	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Retail	R-124682-FH	MONK	Einhüllender Nebel	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-115450-FH	MONK	Entgiftung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-218164-FH	-	Entgiftung	Kein Einbau	-
+Retail	R-115151-FH	MONK	Erneuernder Nebel	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-116849-FH	MONK	Lebenskokon	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-116705-MT	-	Speerhandstoß	Kein Einbau	-
+Retail	R-116705-P	MONK	Speerhandstoß	Nur Extra	[@focus,harm,nodead] <S>
+Retail	R-115313-B	MONK	Statue der Jadeschlange beschwören	Ersetzen	[@cursor] <S>
+Retail	R-115315-B	MONK	Statue des Schwarzen Ochsen beschwören	Ersetzen	[@cursor] <S>
+Retail	R-8936-H	DRUID	Nachwachsen	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Retail	R-29166-FH	DRUID	Anregen	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-2908-MO	DRUID	Besänftigen	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-33763-FH	DRUID	Blühendes Leben	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-102342-FH	DRUID	Eisenborke	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-145205-B	DRUID	Erblühen	Ersetzen	[@cursor] <S>
+Retail	R-88423-FH	DRUID	Heilung der Natur	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-6795-MO	-	Knurren	Kein Einbau	-
+Retail	R-205636-B	DRUID	Naturgewalt	Ersetzen	[@cursor] <S>
+Retail	R-106839-MT	-	Schädelstoß	Kein Einbau	-
+Retail	R-106839-P	-	Schädelstoß	Kein Einbau	-
+Retail	R-78675-MT	DRUID	Sonnenstrahl	Nur Extra	[@mouseover,harm,nodead][@target,harm,nodead] <S>
+Retail	R-102793-B	DRUID	Ursols Vortex	Ersetzen	[@cursor] <S>
+Retail	R-2782-FH	DRUID	Verderbnis entfernen	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-774-FH	DRUID	Verjüngung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-20484-TOT	DRUID	Wiedergeburt	Ersetzen	[@mouseover,help,dead] <S>
+Retail	R-339-MO	DRUID	Wucherwurzeln	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-217832-MO	DEMONHUNTER	Einkerkern	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-217832-Z	-	Einkerkern	Kein Einbau	-
+Retail	R-185245-MO	DEMONHUNTER	Folter	Nur Extra	[@mouseover,harm,nodead] <S>
+Retail	R-189110-B	DEMONHUNTER	Infernoeinschlag	Ersetzen	[@cursor] <S>
+Retail	R-278326-MO	DEMONHUNTER	Magie aufzehren	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-191427-S	DEMONHUNTER	Metamorphose	Ersetzen	[@player] <S>
+Retail	R-183752-MT	-	Unterbrechen	Kein Einbau	-
+Retail	R-183752-P	-	Unterbrechen	Kein Einbau	-
+Retail	R-204596-B	DEMONHUNTER	Zeichen der Flamme	Ersetzen	[@cursor] <S>
+Retail	R-202137-B	DEMONHUNTER	Zeichen der Stille	Ersetzen	[@cursor] <S>
+Retail	R-207684-B	DEMONHUNTER	Zeichen des Elends	Ersetzen	[@cursor] <S>
+Retail	R-5740-B	WARLOCK	Feuerregen	Ersetzen	[@cursor] <S>
+Retail	R-5782-MO	WARLOCK	Furcht	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-1122-B	WARLOCK	Höllenbestie beschwören	Ersetzen	[@cursor] <S>
+Retail	R-152108-B	WARLOCK	Kataklysmus	Ersetzen	[@cursor] <S>
+Retail	R-30283-B	WARLOCK	Schattenfuror	Ersetzen	[@cursor] <S>
+Retail	R-710-MO	WARLOCK	Verbannen	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-19801-MO	HUNTER	Einlullender Schuss	Nur Extra	[@mouseover,harm,nodead] <S>
+Retail	R-19801-Z	HUNTER	Einlullender Schuss	Ersetzen	[@target,harm,nodead] <S>
+Retail	R-109248-B	HUNTER	Bindender Schuss	Ersetzen	[@cursor] <S>
+Retail	R-187650-B	HUNTER	Eiskältefalle	Ersetzen	[@cursor] <S>
+Retail	R-147362-MT	HUNTER	Gegenschuss	Nur Extra	[@mouseover,harm,nodead][@target,harm,nodead] <S>
+Retail	R-34477-PF	HUNTER	Irreführung	Ersetzen	[@focus,help,nodead] <S>
+Retail	R-187707-MT	HUNTER	Maulkorb	Ersetzen	[@mouseover,harm,nodead][@target,harm,nodead] <S>
+Retail	R-260243-B	HUNTER	Salve	Ersetzen	[@cursor] <S>
+Retail	R-187698-B	HUNTER	Teerfalle	Ersetzen	[@cursor] <S>
+Retail	R-6544-B	WARRIOR	Heldenhafter Sprung	Ersetzen	[@cursor] <S>
+Retail	R-6544-K	-	Heldenhafter Sprung	Kein Einbau	-
+Retail	R-3411-FH	WARRIOR	Einschreiten	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-355-MO	-	Spott	Kein Einbau	-
+Retail	R-107570-MO	WARRIOR	Sturmblitz	Nur Extra	[@mouseover,harm,nodead] <S>
+Retail	R-6552-MT	-	Zuschlagen	Kein Einbau	-
+Retail	R-6552-P	-	Zuschlagen	Kein Einbau	-
+Retail	R-475-FH	MAGE	Fluch aufheben	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-475-FZ	-	Fluch aufheben	Kein Einbau	-
+Retail	R-190356-B	MAGE	Blizzard	Ersetzen	[@cursor] <S>
+Retail	R-2120-B	MAGE	Flammenstoß	Ersetzen	[@cursor] <S>
+Retail	R-2139-MT	-	Gegenzauber	Kein Einbau	-
+Retail	R-2139-P	-	Gegenzauber	Kein Einbau	-
+Retail	R-153561-B	MAGE	Meteor	Ersetzen	[@cursor] <S>
+Retail	R-113724-B	MAGE	Ring des Frosts	Ersetzen	[@cursor] <S>
+Retail	R-118-MO	MAGE	Verwandlung	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-30449-MO	MAGE	Zauberraub	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-1044-FH	PALADIN	Segen der Freiheit	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-1044-FZ	-	Segen der Freiheit	Kein Einbau	-
+Retail	R-19750-H	PALADIN	Lichtblitz	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Retail	R-633-FH	PALADIN	Handauflegung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-82326-FH	PALADIN	Heiliges Licht	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-4987-FH	PALADIN	Läuterung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-6940-FH	PALADIN	Segen der Aufopferung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-1022-FH	PALADIN	Segen des Schutzes	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-213644-FH	PALADIN	Toxine läutern	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-96231-MT	PALADIN	Zurechtweisung	Ersetzen	[@mouseover,harm,nodead][@target,harm,nodead] <S>
+Retail	R-96231-P	-	Zurechtweisung	Kein Einbau	-
+Retail	R-17-FH	PRIEST	Machtwort: Schild	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-17-FZ	-	Machtwort: Schild	Kein Einbau	-
+Retail	R-17-S	-	Machtwort: Schild	Kein Einbau	-
+Retail	R-528-MO	PRIEST	Magiebannung	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-528-Z	-	Magiebannung	Kein Einbau	-
+Retail	R-2061-H	PRIEST	Blitzheilung	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Retail	R-121536-S	PRIEST	Engelsfeder	Ersetzen	[@player] <S>
+Retail	R-33076-FH	PRIEST	Gebet der Besserung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-213634-FH	PRIEST	Krankheit läutern	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-527-FH	PRIEST	Läutern	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-62618-B	PRIEST	Machtwort: Barriere	Ersetzen	[@cursor] <S>
+Retail	R-32375-B	PRIEST	Massenbannung	Ersetzen	[@cursor] <S>
+Retail	R-33206-FH	PRIEST	Schmerzunterdrückung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-47788-FH	PRIEST	Schutzgeist	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-10060-FH	PRIEST	Seele der Macht	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-34861-B	PRIEST	Segenswort: Heiligung	Ersetzen	[@cursor] <S>
+Retail	R-15487-MT	-	Stille	Kein Einbau	-
+Retail	R-365585-FH	EVOKER	Entgiften	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-361469-H	EVOKER	Lebende Flamme	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Retail	R-360823-FH	EVOKER	Naturalisieren	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-360995-FH	EVOKER	Tiefgrüne Umarmung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-366155-FH	EVOKER	Umkehrung	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-351338-MT	-	Unterdrücken	Kein Einbau	-
+Retail	R-409311-FH	EVOKER	Voraussicht	Ersetzen	[@mouseover,help,nodead] <S>
+Retail	R-2094-MO	ROGUE	Blenden	Ersetzen	[@mouseover,harm,nodead] <S>
+Retail	R-2094-Z	-	Blenden	Kein Einbau	-
+Retail	R-195457-B	ROGUE	Greifhaken	Ersetzen	[@cursor] <S>
+Retail	R-57934-PF	ROGUE	Schurkenhandel	Ersetzen	[@focus,help,nodead] <S>
+Retail	R-1766-MT	-	Tritt	Kein Einbau	-
+Retail	R-1766-P	-	Tritt	Kein Einbau	-
+Retail	R-49576-MO	DEATHKNIGHT	Todesgriff	Nur Extra	[@mouseover,harm,nodead] <S>
+Retail	R-49576-Z	-	Todesgriff	Kein Einbau	-
+Retail	R-51052-B	DEATHKNIGHT	Antimagisches Feld	Ersetzen	[@cursor] <S>
+Retail	R-56222-MO	-	Dunkler Befehl	Kein Einbau	-
+Retail	R-47528-MT	-	Gedankenfrost	Kein Einbau	-
+Retail	R-47528-P	-	Gedankenfrost	Kein Einbau	-
+Retail	R-43265-B	-	Tod und Verfall	Kein Einbau	-
+Retail	R-43265-S	DEATHKNIGHT	Tod und Verfall	Ersetzen	[@player] <S>
+Retail	R-61999-TOT	DEATHKNIGHT	Verbündeten erwecken	Ersetzen	[@mouseover,help,dead] <S>
+Forever	F-370-MO	SHAMAN	Reinigen	Ersetzen	[@mouseover,harm,nodead] <S>
+Forever	F-526-FH	SHAMAN	Vergiftung heilen	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-526-FZ	-	Vergiftung heilen	Kein Einbau	-
+Forever	F-8004-H	SHAMAN	Geringe Welle der Heilung	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Forever	F-331-H	SHAMAN	Welle der Heilung	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Forever	F-8042-MT	-	Erdschock	Kein Einbau	-
+Forever	F-8042-P	-	Erdschock	Kein Einbau	-
+Forever	F-1064-FH	SHAMAN	Kettenheilung	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-2870-FH	SHAMAN	Krankheit heilen	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-408521-FH	SHAMAN	Springflut	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-1126-FH	DRUID	Mal der Wildnis	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-1126-FZ	-	Mal der Wildnis	Kein Einbau	-
+Forever	F-774-FH	DRUID	Verjüngung	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-774-FZ	-	Verjüngung	Kein Einbau	-
+Forever	F-5185-H	DRUID	Heilende Berührung	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Forever	F-8936-H	DRUID	Nachwachsen	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Forever	F-29166-FH	DRUID	Anregen	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-2782-FH	DRUID	Fluch aufheben	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-5211-MO	-	Hieb	Kein Einbau	-
+Forever	F-16914-B	DRUID	Hurrikan	Ersetzen	[@cursor] <S>
+Forever	F-6795-MO	-	Knurren	Kein Einbau	-
+Forever	F-18562-FH	DRUID	Rasche Heilung	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-2637-MO	DRUID	Winterschlaf	Ersetzen	[@mouseover,harm,nodead] <S>
+Forever	F-5740-B	WARLOCK	Feuerregen	Ersetzen	[@cursor] <S>
+Forever	F-1714-MO	WARLOCK	Fluch der Sprachen	Ersetzen	[@mouseover,harm,nodead] <S>
+Forever	F-5782-MO	WARLOCK	Furcht	Ersetzen	[@mouseover,harm,nodead] <S>
+Forever	F-710-MO	WARLOCK	Verbannen	Ersetzen	[@mouseover,harm,nodead] <S>
+Forever	F-19801-MO	HUNTER	Einlullender Schuss	Ersetzen	[@mouseover,harm,nodead] <S>
+Forever	F-5116-MO	HUNTER	Erschütternder Schuss	Ersetzen	[@mouseover,harm,nodead] <S>
+Forever	F-1130-MO	HUNTER	Mal des Jägers	Ersetzen	[@mouseover,harm,nodead] <S>
+Forever	F-1510-B	HUNTER	Salve	Ersetzen	[@cursor] <S>
+Forever	F-19503-MO	-	Streuschuss	Kein Einbau	-
+Forever	F-676-MO	-	Entwaffnen	Kein Einbau	-
+Forever	F-72-MT	-	Schildhieb	Kein Einbau	-
+Forever	F-72-P	-	Schildhieb	Kein Einbau	-
+Forever	F-355-MO	-	Spott	Kein Einbau	-
+Forever	F-6552-MT	-	Zuschlagen	Kein Einbau	-
+Forever	F-6552-P	-	Zuschlagen	Kein Einbau	-
+Forever	F-1459-FH	MAGE	Arkane Intelligenz	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-1459-FZ	-	Arkane Intelligenz	Kein Einbau	-
+Forever	F-475-FH	MAGE	Geringen Fluch aufheben	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-475-FZ	-	Geringen Fluch aufheben	Kein Einbau	-
+Forever	F-10-B	MAGE	Blizzard	Ersetzen	[@cursor] <S>
+Forever	F-2120-B	MAGE	Flammenstoß	Ersetzen	[@cursor] <S>
+Forever	F-2139-MT	-	Gegenzauber	Kein Einbau	-
+Forever	F-2139-P	-	Gegenzauber	Kein Einbau	-
+Forever	F-118-MO	MAGE	Verwandlung	Ersetzen	[@mouseover,harm,nodead] <S>
+Forever	F-19740-FH	PALADIN	Segen der Macht	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-19740-FZ	-	Segen der Macht	Kein Einbau	-
+Forever	F-635-H	PALADIN	Heiliges Licht	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Forever	F-19750-H	PALADIN	Lichtblitz	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Forever	F-20066-MO	-	Buße	Kein Einbau	-
+Forever	F-853-MO	-	Hammer der Gerechtigkeit	Kein Einbau	-
+Forever	F-1152-FH	PALADIN	Läutern	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-4987-FH	PALADIN	Reinigung des Glaubens	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-1044-FH	PALADIN	Segen der Freiheit	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-1022-FH	PALADIN	Segen des Schutzes	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-1243-FH	PRIEST	Machtwort: Seelenstärke	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-1243-FZ	-	Machtwort: Seelenstärke	Kein Einbau	-
+Forever	F-2061-H	PRIEST	Blitzheilung	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Forever	F-2050-H	PRIEST	Geringes Heilen	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Forever	F-2060-H	PRIEST	Große Heilung	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Forever	F-2054-H	PRIEST	Heilen	Ersetzen	[@mouseover,help,nodead][@target,help,nodead][@player] <S>
+Forever	F-139-FH	PRIEST	Erneuerung	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-528-FH	PRIEST	Krankheit heilen	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-17-FH	PRIEST	Machtwort: Schild	Nur Extra	[@mouseover,help,nodead] <S>
+Forever	F-17-S	-	Machtwort: Schild	Kein Einbau	-
+Forever	F-527-FH	PRIEST	Magiebannung	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-527-MO	-	Magiebannung	Kein Einbau	-
+Forever	F-10060-FH	PRIEST	Seele der Macht	Ersetzen	[@mouseover,help,nodead] <S>
+Forever	F-15487-MT	-	Stille	Kein Einbau	-
+Forever	F-15487-P	-	Stille	Kein Einbau	-
+Forever	F-2094-MO	ROGUE	Blenden	Ersetzen	[@mouseover,harm,nodead] <S>
+Forever	F-2094-Z	-	Blenden	Kein Einbau	-
+Forever	F-1766-MO	-	Tritt	Kein Einbau	-
+Forever	F-1766-Z	-	Tritt	Kein Einbau	-
+Forever	F-1766-MT	-	Tritt	Kein Einbau	-
+Forever	F-1766-P	-	Tritt	Kein Einbau	-
+Forever	F-6770-MO	ROGUE	Kopfnuss	Ersetzen	[@mouseover,harm,nodead] <S>

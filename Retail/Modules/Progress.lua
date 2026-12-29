@@ -3,7 +3,7 @@ NRF.Register("Retail", "UI", function(...)
 local _, UI, config = ...
 local Style = UI.Style
 local skinOn = not (config and config.account and config.account.ui and config.account.ui.blizzardSkin == false)
-local Aurora = NRF.AuroraMenu(Style)
+local Aurora = NRF.LookMenu(Style)
 -- Aurora/Aurora Dark palette (tables follow the chosen variant); old colours when the skin is off.
 local P = Aurora.Palette
 local function soft(color, alpha) return {color[1], color[2], color[3], alpha} end
@@ -14,18 +14,37 @@ end
 local function otherColor() return skinOn and soft(P.amber, .85) or Style.Color.bronze end
 local function backColor() return skinOn and P.sunken or Style.Color.inset end
 local function edgeColor() return skinOn and P.rim or Style.Color.border end
-local HEIGHT, GAP = 14, 4
-local WIDTH = 571 -- Blizzard's own status bar width
+local LOOK = skinOn and UI.LookStyle
+local HEIGHT, GAP = LOOK and 4 or 14, LOOK and 6 or 4 -- the thin line of the Forever look
+local WIDTH = LOOK and 900 or 571 -- Blizzard's own status bar width
 -- Retain Blizzard's XP, renown, friendship/paragon, visibility and tooltip logic.
 -- Only the two native display containers and their artwork are arranged here: top centre, like Forever.
+-- A level-up in combat makes Blizzard put the containers back to its own place at once. They are ordinary frames, so they
+-- may follow right away. Should the client ever protect one, it waits for the end of the fight.
+local function movable(frame)
+    if not InCombatLockdown() then return true end
+    local ok, protected = pcall(frame.IsProtected, frame)
+    if ok and UI.Public(protected) and not protected then return true end
+    if not UI.progressWaits then
+        UI.progressWaits = CreateFrame("Frame")
+        UI.progressWaits:SetScript("OnEvent", function(self)
+            self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+            UI.PositionProgress()
+        end)
+    end
+    UI.progressWaits:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
 function UI.PositionProgress()
     local manager = StatusTrackingBarManager
-    if not manager or not manager.barContainers or UI.progressBusy or InCombatLockdown() then return end
+    if not manager or not manager.barContainers or UI.progressBusy then return end
     UI.progressBusy = true
     pcall(function()
     if manager:IsForbidden() then return end
+    for _, container in ipairs(manager.barContainers) do
+        if container:IsForbidden() or not movable(container) then return end
+        for _, bar in pairs(container.bars or {}) do if bar:IsForbidden() or not movable(bar) then return end end
+    end
     for index, container in ipairs(manager.barContainers) do
-        if container:IsForbidden() then return end
         container:SetScale(1)
         container:ClearAllPoints()
         container:SetPoint("TOP", UIParent, "TOP", 0, -2-(index-1)*(HEIGHT+GAP))
@@ -158,9 +177,8 @@ end
 
 -- Keep the rested extension aligned with the native XP tick in the compact bar.
 function UI.StyleRestedXP(bar)
-    if InCombatLockdown() then return end
     pcall(function()
-    if bar:IsForbidden() then return end
+    if bar:IsForbidden() or not movable(bar) then return end
     local tick, fill = bar.ExhaustionTick, bar.ExhaustionLevelFillBar
     if not tick or not fill or tick:IsForbidden() or fill:IsForbidden() then return end
     local current, maximum = UnitXP("player"), UnitXPMax("player")

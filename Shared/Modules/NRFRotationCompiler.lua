@@ -1,5 +1,5 @@
 local _, Project = ...
-Project.Register("Both", "NRF", function(...)
+Project.Register("Forever", "NRF", function(...)
 local _, NRF = ...
 -- Rotation macro compiler. Pure: no UI and no game API. It turns a sequence record into macro
 -- text, the data for its secure button and the key bindings of block sequences. Everything that
@@ -34,11 +34,11 @@ end
 Compiler.CHANNELED = {[47540] = true, [15407] = true, [5143] = true, [257044] = true, [356995] = true, [113656] = true,
     [64843] = true, [263165] = true, [205021] = true, [391528] = true, [48045] = true, [234153] = true,
     [740] = true, [689] = true, [1120] = true, [755] = true, [10] = true, [5740] = true, [16914] = true,
-    [198590] = true, [212084] = true, [404977] = true, [443028] = true, [473728] = true, [51690] = true, [1261193] = true,
+    [198590] = true, [212084] = true, [404977] = true, [443028] = true, [473728] = true, [1221150] = true, [51690] = true, [1261193] = true,
     -- Forever ranks: a spell found by name carries the ID of the highest learned rank.
     [17311] = true, [17312] = true, [17313] = true, [17314] = true, [18807] = true, [5144] = true, [5145] = true,
-    [8416] = true, [8417] = true, [10211] = true, [10212] = true, [25345] = true, [1240720] = true, [1240721] = true,
-    [1316995] = true, [699] = true, [709] = true, [7651] = true, [11699] = true, [11700] = true, [8288] = true,
+    [8416] = true, [8417] = true, [10211] = true, [10212] = true, [25345] = true, [402174] = true, [1240720] = true, [1240721] = true,
+    [1316995] = true, [1316697] = true, [699] = true, [709] = true, [7651] = true, [11699] = true, [11700] = true, [8288] = true,
     [8289] = true, [11675] = true, [3698] = true, [3699] = true, [3700] = true, [11693] = true, [11694] = true,
     [11695] = true, [5138] = true, [6226] = true, [11703] = true, [11704] = true, [6141] = true, [8427] = true,
     [10185] = true, [10186] = true, [10187] = true, [6219] = true, [11677] = true, [11678] = true, [1949] = true,
@@ -80,7 +80,7 @@ local function mouseoverOptions(g, steps, friendlyOnly)
     local options = {}
     for i, step in ipairs(steps) do
         if step.mouseover == true then
-            local help = not step.assistant and ((friendlyOnly and step.helpful) or g.helpful(step.name))
+            local help = not step.assistant and (friendlyOnly or g.helpful(step.name))
             local harm = not friendlyOnly and (step.assistant or g.harmful(step.name))
             local condition = help and "[@mouseover,help,nodead]" or ""
             if harm then condition = condition .. "[@mouseover,harm,nodead]" end
@@ -117,7 +117,7 @@ local function castSequence(g, steps, options, once, resetTarget, guard)
             end
             condition = current
             for _ = 1, once and 1 or (step.repeats or 1) do
-                names[#names + 1] = step.castName or step.name
+                names[#names + 1] = step.rankCastName or step.castName or step.name
             end
         end
     end
@@ -158,6 +158,16 @@ local function hasBlocks(steps)
     return false
 end
 
+-- Blizzard's macro editor limits letters. UTF-8 continuation bytes do not count as extra letters.
+-- byteLimit is the rule up to 1.5.0. It only serves to recognise macros written by those versions.
+local function fits(text, extra, byteLimit)
+    local limit = 255 - (extra or 0)
+    if #text <= limit then return true end
+    if byteLimit then return false end
+    local _, letters = text:gsub("[^\128-\191]", "")
+    return letters <= limit
+end
+
 local function launcher(g, record, options)
     local key, steps, mode = record.key, record.steps, record.resetMode
     if hasBlocks(steps) then
@@ -170,13 +180,13 @@ local function launcher(g, record, options)
     local priority = priorityNames(g, record.priority)
     -- Raptor Strike queues the next swing. Repeated presses must not
     -- toggle it off. A permanent /startattack would interrupt Auto Shot.
-    local queued = record.attack == "ranged" and record.preset == "damage" and not record.presetCustom
+    local queued = record.attack == "ranged" and (record.preset or record.templateKind) == "damage" and not record.presetCustom
         and g.spellName(2973)
     -- A channeled spell anywhere in the sequence, its cooldowns or the fallback guards all lines.
     local guard = g.channeled(fallback)
     for _, name in ipairs(priority) do guard = guard or g.channeled(name) end
     -- Preset hints also work before the client has a tooltip. Never apply them to edited sequences.
-    local linked = record.preset and not record.presetCustom
+    local linked = (record.preset or record.templateKind) and not record.presetCustom
     for _, step in ipairs(steps) do
         guard = guard or (linked and step.channeled)
             or (not step.assistant and not step.macro and g.channeled(step.castName or step.name))
@@ -188,7 +198,7 @@ local function launcher(g, record, options)
     if record.attack == "melee" then
         lines[1] = "/startattack [harm,nodead]"
     elseif record.attack == "ranged" then
-        local autoShot = g.spellName(75)
+        local autoShot = not record.noAutoShot and g.spellName(75)
         if autoShot then lines[1] = "/cast [harm,nodead" .. (nc and ",nochanneling" or "") .. "] !" .. autoShot end
     end
     if opening then lines[#lines + 1] = opening end
@@ -229,7 +239,7 @@ local function launcher(g, record, options)
     elseif mode == "none" then
         -- A shared mouseover condition lets WoW advance only after each successful cast.
         cycle = castSequence(g, steps, options, false, false, guard)
-        if cycle and #cycle + (opening and #opening + 1 or 0) > 255 then cycle = nil end
+        if cycle and not fits(opening and opening .. "\n" .. cycle or cycle, 0, g.byteLimit) then cycle = nil end
     end
     if cycle then
         lines[#lines + 1] = cycle
@@ -253,18 +263,18 @@ local function launcher(g, record, options)
     end
     local body = table.concat(lines,"\n")
     -- Priority lines need the quiet prefix; drop the last ones until the macro fits.
-    while count > 0 and #body + 4 > 255 do
+    while count > 0 and (not fits(body, 4, g.byteLimit) or (record.templateKind and #body + 4 > 255)) do
         table.remove(lines, first + count - 1)
         count = count - 1
         body = table.concat(lines,"\n")
     end
     -- Leave room for existing sequences that already reach the macro limit.
     local quietBody = "/nq\n"..body
-    if #quietBody<=255 then body=quietBody end
-    if #body>255 then
+    if fits(quietBody, 0, g.byteLimit) then body=quietBody end
+    if not fits(body, 0, g.byteLimit) then
         return nil, g.tr("Folge zu lang für ein Makro.", "Sequence exceeds the macro length limit.")
     end
-    if count == 0 and (opening or cycle) and #body + #tooltipLine <= 255 then
+    if count == 0 and (opening or cycle) and fits(body, #tooltipLine, g.byteLimit) then
         body = tooltipLine .. body
     end
     return body
@@ -280,7 +290,7 @@ function Compiler.RunnerPlan(steps, mouseover, game)
             for _ = 1, step.repeats or 1 do
                 local n = plan.count + 1
                 plan.count = n
-                plan.spells[n] = step.assistant or step.castName or step.name
+                plan.spells[n] = step.assistant or step.rankID or step.castName or step.name
                 plan.mouseovers[n] = mouseover and mouseover[i]
                 plan.blocks[n] = step.macro
                 plan.icons[n] = step.icon or questionIcon
@@ -294,26 +304,72 @@ function Compiler.MouseoverOptions(steps, friendlyOnly, game)
     return mouseoverOptions(normalize(game), steps, friendlyOnly)
 end
 
+-- Stance-aware defaults use the same editable, ranked steps as other sequences.
+-- Put the form-entry action last: the first press only shifts, the next casts.
+local function formLauncher(record,g)
+    if Project.client~="Forever" or (record.formRoute~="bear" and record.formRoute~="caster")
+        or type(record.steps)~="table" then return nil,g.tr("Ungültige Gestaltfolge.","Invalid form sequence.") end
+    local function safe(name)
+        return type(name)=="string" and name~="" and not name:find("[%c%[%],;|/]")
+    end
+    local field=record.requiredForm
+    local bear=record.formRoute=="bear"
+    if bear and (type(field)~="number" or field%1~=0 or field<1 or field>20 or not safe(record.enterForm)) then
+        return nil,g.tr("Bärform fehlt.","Bear Form is missing.")
+    end
+    local cond=bear and "[form:"..field..",harm,nodead]" or "[noform,harm,nodead]"
+    local opener,cycle={},{}
+    for _,step in ipairs(record.steps) do
+        local name=step.rankCastName or step.castName or step.name
+        local repeats=step.repeats or 1
+        if not safe(name) or step.macro or step.assistant or step.mouseover or step.channeled
+            or g.ground(step.castName or step.name)
+            or type(repeats)~="number" or repeats%1~=0 or repeats<1 or repeats>10 then
+            return nil,g.tr("Dieser Schritt passt nicht in eine Gestaltfolge.","This step does not fit a form sequence.")
+        end
+        local list=step.oncePerTarget and opener or cycle
+        for _=1,step.oncePerTarget and 1 or repeats do list[#list+1]=name end
+    end
+    if #cycle==0 then return nil,g.tr("Ein wiederholbarer Zauber fehlt.","A repeating spell is required.") end
+    local reset=record.resetMode=="none" and "" or record.resetMode=="combat" and "reset=combat " or "reset=target/combat "
+    local lines={"#showtooltip "..cycle[1]}
+    if #opener>0 then
+        opener[#opener+1]="null"
+        lines[#lines+1]="/castsequence "..cond.." reset=target/combat "..table.concat(opener,", ")
+    end
+    if bear then lines[#lines+1]="/startattack "..cond end
+    lines[#lines+1]=(#cycle==1 and "/cast "..cond.." "..cycle[1]
+        or "/castsequence "..cond.." "..reset..table.concat(cycle,", "))
+    if bear then lines[#lines+1]="/cast [noform] "..record.enterForm end
+    local body=table.concat(lines,"\n")
+    if #body>255 or not fits(body) then return nil,g.tr("Gestaltfolge ist zu lang.","Form sequence is too long.") end
+    return body
+end
+
 function Compiler.Launcher(record, mouseover, game)
+    if record.formRoute then return formLauncher(record,normalize(game)) end
     return launcher(normalize(game), record, mouseover or {})
 end
 
 -- options: game (see above), mouseover (conditions per step) and body (an already compiled macro text).
+-- byteLimit builds the text of version 1.5.0 instead, see fits.
 -- Returns {body, mouseover, friendlyOnly, runner} or nil and a problem text. runner is left out for
 -- sequences that reset on target change: they run as macro lines only.
 function Compiler.Compile(record, options)
     options = options or {}
     local g = normalize(options.game)
-    local friendlyOnly = record.preset == "heal" and not record.presetCustom
+    g.byteLimit = options.byteLimit
+    local friendlyOnly = (record.preset or record.templateKind) == "heal" and not record.presetCustom
     local body, mouseover = options.body, options.mouseover or {}
     if not body then
         mouseover = mouseoverOptions(g, record.steps, friendlyOnly)
         local problem
-        body, problem = launcher(g, record, mouseover)
+        if record.formRoute then body,problem=formLauncher(record,g)
+        else body,problem=launcher(g,record,mouseover) end
         if not body then return nil, problem end
     end
     local plan = {body = body, mouseover = mouseover, friendlyOnly = friendlyOnly}
-    if record.resetMode ~= "target" then plan.runner = Compiler.RunnerPlan(record.steps, mouseover, options.game) end
+    if not record.formRoute and record.resetMode ~= "target" then plan.runner = Compiler.RunnerPlan(record.steps, mouseover, options.game) end
     return plan
 end
 

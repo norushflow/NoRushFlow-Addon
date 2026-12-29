@@ -7,7 +7,7 @@ local Style = UI.Style
 -- Switch off with config.account.ui.talkingHead = false.
 local uiDB = config and config.account and config.account.ui
 local skinOn = not (uiDB and uiDB.blizzardSkin == false)
-local Color = skinOn and NRF.AuroraMenu(Style).Color or Style.Color
+local Color = skinOn and NRF.LookMenu(Style).Color or Style.Color
 local WIDTH, PAD = 560, 12
 
 local line, installed, display, arm
@@ -35,8 +35,9 @@ local function create()
     line:SetFrameStrata("MEDIUM")
     line:SetPoint("TOP", UIParent, "TOP", 0, -96)
     line:EnableMouse(false)
-    -- Text only: neither a box nor a border, a shadow keeps it readable.
-    line:SetBackdropColor(0, 0, 0, 0)
+    -- Compact backing follows the actual wrapped subtitle, including on snow.
+    if skinOn then line:SetBackdropColor((unpack or table.unpack)(Color.background))
+    else line:SetBackdropColor(0, 0, 0, 0) end
     line:SetBackdropBorderColor(0, 0, 0, 0)
     line.text = Style.Text(line, "body", Color.text)
     line.text:SetPoint("TOP", line, "TOP", 0, -PAD + 2)

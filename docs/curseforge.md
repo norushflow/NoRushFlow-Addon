@@ -13,7 +13,7 @@ Main: **Unit Frames**. Additional: **Combat**, **Action Bars**, **Map & Minimap*
 ## Description (paste into the project description, Markdown)
 
 ```markdown
-<p align="center"><img src="https://raw.githubusercontent.com/norushflow/NoRushFlow/main/docs/logo.png" width="420"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/norushflow/NoRushFlow/main/docs/logo.png" width="180"></p>
 
 # No pressure. No rush. Just flow.
 
@@ -38,7 +38,7 @@ Each client keeps its own look: Retail gets the compact **NoRushFlow UI**, Forev
 - **Combo points** on the target frame in yellow.
 - **Skyriding bar** with Vigor and speed above your action bars.
 - **Minimap button bar** that collects your addon buttons, including Zygor.
-- **Quests with the space bar:** confirm quest and gossip windows (can be turned off in the setup). The gossip window opens where the quest window was.
+- **Quests with the space bar:** confirm quest and gossip windows (can be turned off in the menu). The gossip window opens where the quest window was.
 - Experience and reputation bars in the same style.
 - Character overview, action bar templates, damage and healing meter, transmog, Delves companion and Omnium role presets.
 
@@ -50,14 +50,14 @@ Each client keeps its own look: Retail gets the compact **NoRushFlow UI**, Forev
 - **Cast bars** and **swing timers** in the Blizzard style.
 - **Combo points** for Rogue and Druid on the target nameplate.
 - Consumable bars below the player frame and profession mail.
-- One-button setup for a quick start.
+- Guided setup in five short pages, or everything with one button.
 
 ![Forever HUD in combat](https://raw.githubusercontent.com/norushflow/NoRushFlow/main/docs/forever-combat.jpg)
 
 ## Good to know
 
 - **Your HUD, your choice:** turn the client HUD off with `/nrf ui off`. The other tools stay active.
-- **BuddyRotation:** if the standalone BuddyRotation is loaded too, NoRushFlow stays the main addon and BuddyRotation stays dormant. Your sequences are copied once.
+- **BuddyRotation:** if the standalone BuddyRotation is loaded too, NoRushFlow stays the main addon and BuddyRotation stays dormant. Its sequences are not copied and stay saved there.
 - **Fonts:** ships Barlow Semi Condensed SemiBold (SIL Open Font License).
 
 ## Commands

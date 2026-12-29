@@ -3,7 +3,7 @@ local _, Project = ...
 -- calls: Retail/Modules/Transmog.lua and Forever/Modules/Transmog.lua pass an adapter.
 function Project.CreateTransmog(NRF, adapter)
 local L = NRF.L
-local Style = NRF.Style
+local Style = adapter.style or NRF.Style
 local Color = Style.Color
 local T = {}
 NRF.Transmog = T
@@ -297,7 +297,7 @@ function T.Toggle()
         p:SetScript("OnDragStart",p.StartMoving);p:SetScript("OnDragStop",p.StopMovingOrSizing)
         local Style = Project.AuroraMenu(Style)
         Style.Window(p,49)
-        label(p,L["NoRushFlow · Dungeon-Transmog"],20,-25,600,"title")
+        label(p,L["NoRushFlow · Dungeon-Transmog"],20,Style.look and -15 or -25,600,"title")
         T.heading=label(p,"",20,-56,600,"heading");T.summary=label(p,"",20,-77,600)
         label(p,L["Accountweite Vorlagen · aktuelle Schwierigkeit · Klassen laut Journal\nMehrfachbeute zählt einmal. * Tokens/offene Zuordnungen zählen nicht zur Prozentzahl."],20,-118,610,"small",Color.muted)
         local list=CreateFrame("Frame",nil,p)

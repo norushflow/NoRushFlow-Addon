@@ -11,13 +11,16 @@ local function partyPreview()
         panel:SetAllPoints(UI.group)
         panel:SetFrameStrata("DIALOG")
         panel.cells = {}
+        if Style.look then Style.look.Ground(panel,"Shade",Style.look.field,30,20,4) end
         local samples = {{"T","Kael",92},{"","Mira",100},{"","Aren",54},{"+","Taro",98},{"","Liora",32}}
         for i, sample in ipairs(samples) do
             local cell = CreateFrame("Frame",nil,panel)
             UI.PartyFace(cell,i,panel,sample[3])
-            cell.role:SetText(sample[1])
-            cell.name:SetText(sample[2])
-            UI.PaintSample(cell,i)
+            if not Style.look then
+                cell.role:SetText(sample[1])
+                cell.name:SetText(sample[2])
+                UI.PaintSample(cell,i)
+            end
             panel.cells[i]=cell
         end
         panel:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -57,7 +60,14 @@ function UI.RaidTest(argument)
         UI.raidPreview = panel
         panel:SetFrameStrata("DIALOG")
         panel.cells = {}
-        for i=1,40 do
+        if Style.look then
+            panel.field = UI.LookField(panel, panel)
+            for i=1,40 do
+                panel.cells[i] = CreateFrame("Frame", nil, panel)
+                UI.LookCell(panel.cells[i], "raid")
+                UI.LookSample(panel.cells[i], i)
+            end
+        else for i=1,40 do
             local cell = CreateFrame("Frame", nil, panel)
             cell:SetSize(56, 58)
             local health = CreateFrame("StatusBar", nil, cell)
@@ -75,7 +85,7 @@ function UI.RaidTest(argument)
             local role = i % 5 == 1 and "T" or i % 5 == 2 and "+" or ""
             UI.Text(overlay, 9, "TOPLEFT", nil, 3, -3, Color.gold):SetText(role)
             UI.Text(overlay, 10, "TOP", nil, 4, -3):SetFormattedText("Raid %02d", i)
-            local color = percent <= 40 and Color.danger or percent <= 75 and Color.gold or Color.text
+            local color = percent <= 40 and Color.danger or percent <= 75 and Color.warning or Color.text
             local label = UI.Text(overlay, 9, "CENTER", nil, 0, 8, color)
             label:SetFormattedText(percent <= 75 and "! %d %%" or "%d %%", percent)
             local power = cell:CreateTexture(nil, "ARTWORK")
@@ -94,13 +104,14 @@ function UI.RaidTest(argument)
                 cell.debuffIcons[j] = icon
             end
             panel.cells[i] = cell
-        end
+        end end
         panel:RegisterEvent("PLAYER_REGEN_DISABLED")
         panel:SetScript("OnEvent", function(self) self:Hide() end)
     end
     local scale, width, height, x, y = UI.RaidLayout(count)
     panel:SetSize(width, height)
-    UI.Anchor(panel, "raid", "TOPLEFT", x, y)
+    UI.AnchorRaid(panel, x, y)
+    if panel.field then panel.field:Refresh(count, scale) end
     for i, cell in ipairs(panel.cells) do
         cell:SetScale(scale)
         cell:ClearAllPoints()

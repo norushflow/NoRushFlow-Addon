@@ -53,7 +53,7 @@ local env = setmetatable({
 env._G = env
 function env.EditModeManagerFrame:HookScript(event, handler) self[event] = handler end
 local settings = {}
-local UI = {Style = {WHITE = "square", Color = {border = {}, text = {.98,.96,.91}, gold = {1, .9, .5}, muted = {.8, .9, .9}}}}
+local UI = {Style = {WHITE = "square", Color = {border = {}, text = {.98,.96,.91}, gold = {1, .9, .5}, accent = {1, .9, .5}, muted = {.8, .9, .9}, slot = {}, slotEdge = {}, mapEdge = {}}}}
 function UI.Style.Border(frame, color) assert(color == UI.Style.Color.border); frame.rim = true end
 function UI.Public(value) return value ~= secret end
 function UI.Foreign(obj, fn)
@@ -62,7 +62,7 @@ function UI.Foreign(obj, fn)
 end
 local project = {}
 function project.Register(client, name, fn)
-    assert(client == "Forever" and name == "UI")
+    assert((client == "Both" or client == "Forever") and name == "UI")
     fn("NoRushFlow", UI, {account = {ui = settings}})
 end
 local path = "Forever/Modules/HUD/Edges.lua"
@@ -87,18 +87,18 @@ local handle = frames[3]
 assert(handle.parent == micro and handle.independent and handle.mouse == false and #handle.strokes == 3)
 assert(handle.alpha == 1 and micro.alpha < .15)
 local strip = native("Frame")
-env.NoRushFlowMinimapBar = strip
+env.NoRushFlowMinimapBar = strip -- Always visible (22.12.2026), no matter where the mouse is.
 micro.over = true; tick()
-assert(handle.alpha == 0 and micro.alpha == 1 and strip.alpha == 0 and #frames == 3)
+assert(handle.alpha == 0 and micro.alpha == 1 and strip.alpha == 1 and #frames == 3)
 micro.over, map.over = false, true; tick()
 assert(micro.alpha < .15 and strip.alpha == 1)
 map.over = false; tick()
-assert(strip.alpha < .15)
+assert(strip.alpha == 1)
 combat = true
 micro.over, strip.over = false, true; tick()
 assert(micro.alpha < .15 and strip.alpha == 1)
 micro.over, strip.over = secret, false; tick()
-assert(micro.alpha == 1 and strip.alpha < .15)
+assert(micro.alpha == 1 and strip.alpha == 1)
 combat, micro.over, cursor = false, false, "item"; tick()
 assert(micro.alpha == 1 and strip.alpha == 1)
 cursor, env.EditModeManagerFrame.shown = nil, true; tick()
@@ -106,7 +106,7 @@ assert(micro.alpha == 1 and strip.alpha == 1)
 env.EditModeManagerFrame.shown, strip.forbidden = false, true; tick()
 assert(micro.alpha < .15 and strip.alpha == 1)
 micro.alpha, strip.forbidden = .6, false; tick()
-assert(handle.alpha == 0 and micro.alpha == .6 and strip.alpha < .15)
+assert(handle.alpha == 0 and micro.alpha == .6 and strip.alpha == 1)
 settings.quietMode = false; tick()
 assert(micro.alpha == .6 and strip.alpha == 1 and #frames == 3)
 -- Keep a readable place name until the native tools are requested.
@@ -155,7 +155,7 @@ shift=false;map.over=false;strip.over=true;tick()
 assert(strip.alpha==1)
 strip.over=false;tick()
 title="Goldhain";watcher:OnEvent("ZONE_CHANGED")
-assert(strings[1].text==title and caption.shown and strip.alpha==0)
+assert(strings[1].text==title and caption.shown and strip.alpha==1)
 env.EditModeManagerFrame.shown=true;tick()
 assert(not caption.shown and strip.alpha==1 and cluster.Tracking.alpha==1)
 -- 3440 x 1440 at 1.2 UI scale. The native row spans 351 physical pixels.

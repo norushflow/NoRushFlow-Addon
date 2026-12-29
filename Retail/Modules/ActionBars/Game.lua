@@ -1,219 +1,135 @@
 local _, Project = ...
-Project.Register("Retail", "NRF", function(...)
-local _, NRF = ...
-local L = NRF.L
-local B = {}; NRF.Bars = B
-
--- Geschützte Werte niemals indexieren, vergleichen oder formatieren.
-function B.Public(v) return not (issecretvalue and issecretvalue(v)) end
-function B.Number(v) return B.Public(v) and type(v)=="number" and v==v end
-function B.Text(v) return B.Public(v) and type(v)=="string" and v~="" end
-function B.Table(v) return B.Public(v) and type(v)=="table" end
-function B.Call(fn,...)
-    if type(fn)~="function" then return nil end
-    local ok,a,b,c=pcall(fn,...)
-    if ok and B.Public(a) and B.Public(b) and B.Public(c) then return a,b,c end
-end
-function B.Now()
-    local value=B.Call(GetTime)
-    return B.Number(value) and value or 0
-end
-function B.Context()
-    local _,class = B.Call(UnitClass,"player")
-    local index=B.Call(GetSpecialization)
-    if not B.Text(class) or not B.Number(index) then return end
-    local spec,label=B.Call(GetSpecializationInfo,index)
-    local guid=B.Call(UnitGUID,"player")
-    local name,realm=B.Call(UnitFullName,"player")
-    if not B.Number(spec) or not B.Text(guid) or not B.Text(name) then return end
-    if not B.Text(realm) then realm=B.Call(GetRealmName) end
-    return class,spec,guid,name..(B.Text(realm) and ("-"..realm) or ""),B.Text(label) and label or tostring(spec)
-end
-
--- Alle Leistenplätze 1-180: Hauptleiste mit beiden Seiten, Leisten 2-5,
--- Klassen-/Haltungsleisten 73-120 sowie Leisten 6-8 (145-180). Besitz- und
--- reservierte Plätze 121-144 werden mitgespeichert, aber nie geschrieben.
-local clientMax=180
-if B.Number(NUM_ACTIONBAR_SLOTS) and NUM_ACTIONBAR_SLOTS>=1 then
-    clientMax=math.min(180,math.floor(NUM_ACTIONBAR_SLOTS))
-end
-B.limit=clientMax
-B.slots={}
-for slot=1,clientMax do B.slots[#B.slots+1]=slot end
-function B.ValidSlot(slot)
-    return B.Number(slot) and slot%1==0 and slot>=1 and slot<=B.limit
-end
--- Besitz-/reservierte Plätze sind nicht setzbar: nur lesen, nie schreiben.
-function B.Settable(slot)
-    return B.ValidSlot(slot) and (slot<=120 or slot>=145)
-end
-
--- Speichern und Laden nur außerhalb von Kampf und Sonderleisten.
-local specialBarChecks={"HasVehicleActionBar","HasOverrideActionBar","HasTempShapeshiftActionBar",
-    "HasPossessBar","HasBonusActionBar"}
-function B.Reason()
-    if B.Call(InCombatLockdown)~=false then return L["Wartet auf Kampfende"] end
-    for _,name in ipairs(specialBarChecks) do
-        local check=_G[name]
-        if type(check)=="function" and B.Call(check)==true then return L["Sonderleiste aktiv"] end
-    end
-end
-function B.Blocked() return B.Reason() end
-function B.CursorFree()
-    if type(GetCursorInfo)~="function" then return false end
-    local ok,cursor=pcall(GetCursorInfo)
-    return ok and B.Public(cursor) and cursor==nil
-end
-function B.ClearCursor()
-    if type(ClearCursor)=="function" then pcall(ClearCursor) end
-end
-function B.APIs()
-    return type(GetActionInfo)=="function" and type(PickupAction)=="function"
-        and type(PlaceAction)=="function" and type(ClearCursor)=="function"
-        and type(GetCursorInfo)=="function"
-end
-
--- Makrobereiche des aktuellen Clients: 1..MAX_ACCOUNT_MACROS sind accountweit,
--- direkt danach folgen ausschließlich die Makros dieses Charakters. Die Grenze
--- kommt aus der Client-Konstante; fehlt sie, wird kein Makro gespeichert oder
--- geladen, statt versehentlich ein allgemeines Makro zu übernehmen.
-local macroBase
-function B.MacroBase()
-    if macroBase then return macroBase end
-    local base=B.Number(MAX_ACCOUNT_MACROS) and MAX_ACCOUNT_MACROS
-    local constants=Constants
-    if not base and B.Table(constants) and B.Table(constants.MacroConsts) then
-        local value=constants.MacroConsts.MAX_ACCOUNT_MACROS
-        if B.Number(value) then base=value end
-    end
-    if base and base>=1 then macroBase=base;return base end
-end
-
--- "account" = accountweit und damit zu ignorieren, "character" = zulässig.
--- Die Zuordnung folgt ausschließlich der Client-Grenze; die Anzahl vorhandener
--- Makros wird erst beim Namensabgleich benötigt.
-function B.MacroScope(index)
-    if not B.Number(index) or index<1 or index%1~=0 then return end
-    local base=B.MacroBase()
-    if not base then return end
-    return index<=base and "account" or "character"
-end
-
--- Nur den Makronamen lesen. Bevorzugt die aktuelle C_Macro-API; GetMacroInfo
--- bleibt als Rückfall, weil dort geschützte Icon-/Textwerte den Namen nicht
--- mit verwerfen dürfen.
-local function macroName(index)
-    local api=C_Macro
-    if B.Table(api) and type(api.GetMacroName)=="function" then
-        local ok,name=pcall(api.GetMacroName,index)
-        if ok and B.Text(name) then return name end
-    end
-    if type(GetMacroInfo)~="function" then return end
-    local ok,name=pcall(GetMacroInfo,index)
-    if ok and B.Text(name) then return name end
-end
-
-function B.Read(slot)
-    if type(GetActionInfo)~="function" then return nil,L["API fehlt"] end
-    local ok,kind,id=pcall(GetActionInfo,slot)
-    if not ok then return nil,L["Abfrage fehlgeschlagen"] end
-    if not B.Public(kind) or not B.Public(id) then return nil,L["geschützter Wert"] end
-    if kind==nil then return {action="empty"} end
-    if kind=="spell" or kind=="item" or kind=="flyout" then
-        if B.Number(id) and id>0 then return {action=kind,value=id} end
-        return nil,L["ungültige Kennung"]
-    elseif kind=="macro" then
-        if not B.Number(id) then return nil,L["Makro ungültig"] end
-        local scope=B.MacroScope(id)
-        -- Accountweite Makros werden vollständig ignoriert: kein Speichern,
-        -- kein Wiederherstellen und keine Meldung als fehlendes Makro.
-        if scope=="account" then return {action="ignored"} end
-        if scope~="character" then return nil,L["Makro nicht gefunden"] end
-        local name=macroName(id)
-        if B.Text(name) then return {action="macro",value=name} end
-        return nil,L["Makro nicht gefunden"]
-    elseif kind=="equipmentset" then
-        local name
-        if B.Text(id) then name=id
-        elseif B.Number(id) then
-            local infoName=B.Call(C_EquipmentSet and C_EquipmentSet.GetEquipmentSetInfo,id)
-            if B.Text(infoName) then name=infoName end
-        end
-        if name then return {action="equipmentset",value=name} end
-        return nil,L["Ausrüstungsset nicht gefunden"]
-    else
-        -- Unbekannte Typen niemals als leer speichern und beim Laden überspringen.
-        return {action="keep"}
-    end
-end
-
--- Sucht ausschließlich im Charakterbereich. Ein accountweites Makro wird nie
--- als Ersatz verwendet, auch wenn es denselben Namen hat.
-function B.MacroLookup(name)
-    if not B.Text(name) then return end
-    local base=B.MacroBase()
-    local account,character=B.Call(GetNumMacros)
-    if not base or not B.Number(account) or not B.Number(character) then return nil,"api" end
-    local found
-    for n=1,character do
-        local index=base+n
-        if macroName(index)==name then
-            if found then return nil,"ambiguous" end
-            found=index
-        end
-    end
-    if found then return found,"character" end
-    for n=1,math.min(account,base) do
-        if macroName(n)==name then return nil,"account" end
-    end
-    return nil,"missing"
-end
-
-local function flyoutIndex(id)
-    local api=C_SpellBook
-    local bank=Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
-    local kind=Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Flyout
-    if not api or bank==nil or kind==nil then return end
-    local count=B.Call(api.GetNumSpellBookSkillLines)
-    if not B.Number(count) or count<0 or count>100 then return end
-    for line=1,count do
-        local info=B.Call(api.GetSpellBookSkillLineInfo,line)
-        if B.Table(info) and B.Number(info.itemIndexOffset) and B.Number(info.numSpellBookItems)
-            and info.numSpellBookItems>=0 and info.numSpellBookItems<=1000 then
-            for slot=info.itemIndexOffset+1,info.itemIndexOffset+info.numSpellBookItems do
-                local entry=B.Call(api.GetSpellBookItemInfo,slot,bank)
-                if B.Table(entry) and B.Public(entry.itemType) and entry.itemType==kind
-                    and B.Number(entry.actionID) and entry.actionID==id then return slot,bank end
-            end
-        end
-    end
-end
-
-function B.Pick(entry)
-    if not B.Table(entry) or not B.Text(entry.action) then return false end
-    local kind,value=entry.action,entry.value
-    if kind=="spell" and B.Number(value) then
-        local known=B.Call(C_SpellBook and C_SpellBook.IsSpellKnownOrInSpellBook,value)
-        if known~=true then return false end
-        if not C_Spell or type(C_Spell.PickupSpell)~="function" then return false end
-        pcall(C_Spell.PickupSpell,value)
-    elseif kind=="item" and B.Number(value) and C_Item and type(C_Item.PickupItem)=="function" then
-        pcall(C_Item.PickupItem,value)
-    elseif kind=="macro" and B.Text(value) then
-        local index,scope=B.MacroLookup(value)
-        if not index then return false,scope end
-        if type(PickupMacro)~="function" then return false,"api" end
-        pcall(PickupMacro,index)
-    elseif kind=="equipmentset" and B.Text(value) then
-        local id=B.Call(C_EquipmentSet and C_EquipmentSet.GetEquipmentSetID,value)
-        if not B.Number(id) or type(C_EquipmentSet.PickupEquipmentSet)~="function" then return false end
-        pcall(C_EquipmentSet.PickupEquipmentSet,id)
-    elseif kind=="flyout" and B.Number(value) then
-        local slot,bank=flyoutIndex(value)
-        if not slot or type(C_SpellBook.PickupSpellBookItem)~="function" then return false end
-        pcall(C_SpellBook.PickupSpellBookItem,slot,bank)
-    else return false end
-    local ok,cursor=pcall(GetCursorInfo)
-    return ok and B.Public(cursor) and cursor~=nil
-end
+Project.Register("Retail", "NRF", function(_, NRF)
+-- Only direct friendly casts qualify for the optional macro. Control is a fallback for Shift+6 only.
+-- util: situational spells that also get a free slot next to the keypad, most important first. late: damage and healing
+-- that only needs one while neither F nor G casts it. calm: outside of fights, last (zentrale #52).
+NRF.Bars.Tartarus.skills = {
+    WARRIOR = {kick={6552}, stun={107570,46968,385952}, control={5246}, move={100,6544,3411},
+        taunt={355,1161,386071}, heal={202168,34428},
+        def={871,118038,184364,12975,2565,190456,1277297,23920,18499,384100,97462,1160,1244088,386208},
+        cd={107574,1719,167105,227847,228920,260708,385059,376079,436358},
+        core={23922,12294,23881,7384,85288,184367,1464,6572,5308,163201,57755,1715,772,20243,6343,1680,190411}, click={6673},
+        util={6544,3411,46968,5246,12323,97462,23920,18499,384100,1161,64382,384110,386208},
+        late={163201,5308,6343,1715,57755,1680,772,184367,6572}},
+    PALADIN = {kick={96231,31935}, stun={853,405397}, control={115750,10326}, move={190784}, taunt={62124},
+        direct={19750}, heal={85673,156322,82326}, def={31850,498,403876,642,633,86659,1022,204018,432459,6940,389539},
+        cd={31884,231895,389539,216331,375576,31821,343527,255937,114165},
+        core={20271,275779,275773,20473,184575,1279187,35395,53595,204019,24275,53600,415091,85256,383328,
+            1044,407480,391054,26573,53385}, click={465,317920,53563},
+        util={1044,633,1022,6940,115750,10326,642,4987,213644,440013,391054},
+        late={53600,24275,26573,204019,383328,407480}, calm={7328,212056}},
+    HUNTER = {kick={147362,187707}, stun={19577,474421}, control={187650,109248,1513},
+        move={781,186257,190925}, heal={109304}, def={186265,264735,5384,199483,53480},
+        cd={19574,288613,1250646,1261193,257044,186289},
+        core={34026,259489,19434,217200,193455,186270,185358,56641,193265,53351,5116,195645,136,
+            466930,34477,257284,982,259495,257620},
+        util={187650,109248,187698,272651,466904,19801,5116,34477,53480,1513,199483,1543,136,982},
+        late={53351,466930,257284,195645,193455,193265}, calm={883}},
+    ROGUE = {kick={1766}, stun={408,1833}, control={1776,2094}, move={2983,36554,195457,271877},
+        heal={185311}, def={5277,31224,1966,1856},
+        cd={13750,185313,360194,121471,385627,1214909,1277933,13877,280719,381989,426591,381623,1298826},
+        core={1329,193315,53,200758,1752,196819,2098,32645,1943,185763,315341,703,5938,185565,114014,1784,
+            315496,57934,51723}, click={315584,2823,3408},
+        util={2094,1776,1833,1856,31224,1966,57934,114018,1725,6770,5938,1784,36554,195457},
+        late={315496,315341}},
+    PRIEST = {kick={15487}, stun={88625}, control={88625,8122,9484}, move={121536}, direct={2061}, heal={2050,33076,200829,194509,34861,596},
+        def={19236,47585,17,33206,47788,586}, cd={10060,228260,200183,472433,15286,64843,62618,421453,263165},
+        core={47540,8092,15407,585,14914,589,335467,34914,32379,73325}, click={21562},
+        util={8122,605,205364,32375,527,213634,528,73325,586,9484},
+        late={32379,589}, calm={1706,453,2006,212036}},
+    DEATHKNIGHT = {kick={47528}, stun={221562}, control={207167,108199}, move={48265,212552}, taunt={56222},
+        def={48707,48792,55233,49039,48743,51052,1263824}, cd={49028,51271,42650,1233448,47568,279302,1263569,1249658,439843},
+        core={49998,195182,49020,55090,47541,316239,85948,207311,206930,49143,49576,45524,195292,77575,49184,
+            343294,61999,50842,43265},
+        util={49576,207167,108199,51052,61999,48743,46585,111673},
+        late={49998,43265,45524,343294,47541,206930,85948,195292}, calm={3714,50977}},
+    SHAMAN = {kick={57994}, stun={192058}, control={51514,51485,51490}, move={2645,192063,58875,196884,192077},
+        direct={8004,77472}, heal={61295,1064,73685,5394,73920}, def={108271,974,8143},
+        cd={191634,114050,114051,114052,384352,444995,108280,98008,378081,79206,443454},
+        core={51505,17364,188196,73899,60103,8042,117014,470411,196840,188443,187874},
+        click={462854,192106,52127,33757,318038,382021},
+        util={51514,51485,2484,2825,32182,51490,192077,8143,378773,370,51886,440012,77130,383013,198103,108287,79206,98008},
+        late={462854,196840,470411,8042,188443}, calm={546,2008,212048}},
+    MAGE = {kick={2139}, control={118,31661,122,113724,157997,157980,383121}, move={1953,212653},
+        def={11426,235313,235450,45438,414658,342245,110959,66},
+        cd={190319,365350,12472,84714,321507,235219,55342,12051,205025,205021,153561},
+        core={116,133,30451,431044,30455,108853,319836,44614,44425,5143,11366,2948,
+            120,1449,190356,1248829}, click={1459},
+        util={122,31661,80353,110959,66,120,113724,157997,157980,383121,118,30449,475,414664,342245},
+        late={11366,2948,1449}, calm={130,190336}},
+    WARLOCK = {stun={30283}, control={6789,5782,5484,710}, move={48020,111400}, def={104773,108416},
+        cd={265187,205180,1122,442726,1257052,333889,385899},
+        core={1259790,30108,17962,686,348,29722,172,445468,980,48181,116858,105174,264178,104316,234153,1714,
+            17877,6353,334275,80240,264130,5782}, click={6201,48018,20707},
+        util={5782,6789,5484,710,111400,111771,1271802,702,1714,334275,119898},
+        late={48018,20707,234153,80240,17877,6353,264130,6201,445468,172,264178,348}, calm={1098,29893,698,5697}},
+    MONK = {kick={116705}, stun={119381}, control={115078,116844,198898}, move={109132,115008,116841,101545,1217413,119996,434766},
+        taunt={115546}, heal={116670,399491,115151,124682,322101,115175}, macroHeal={116670},
+        def={115203,322507,1241059,119582,122470,116849},
+        cd={116680,123904,132578,115399,1249625,443028,325197,322118,115310,388615,325153,115294},
+        core={100780,121253,107428,100784,205523,115181,113656,467307,117952,322109,
+            116095,101546,322729,392983},
+        util={115078,116844,198898,116841,101643,119996,122470,116849,115450,218164,322109,115315,115313},
+        late={116095,117952,101546,467307,205523}, calm={115178,212051}},
+    DRUID = {kick={106839,78675}, stun={5211,22570}, control={99,33786,339,132469,102359,102793,2637},
+        move={1850,252216,102401,106898,783}, taunt={6795}, direct={8936}, heal={774,18562,33763,48438},
+        def={22812,61336,22842,102342,192081},
+        cd={5217,106951,102543,102560,194223,50334,102558,33891,391528,132158,29166,740,
+            274837,1243807,204066,155835,1261867},
+        core={33917,5221,190984,5176,8921,6807,194153,197628,78674,197626,1822,1079,22568,93402,
+            20484,213764,77758}, click={1126},
+        util={339,102359,102793,99,132469,106898,2908,2782,88423,29166,20484,102342,474750},
+        late={8921,93402,213764,1079,22568}, calm={50769,212040}},
+    DEMONHUNTER = {kick={183752}, stun={179057,1234195,211881}, control={217832,207684,202137,202138},
+        move={195072,189110,1234796,344865,198793,232893,1245412}, taunt={185245}, def={198589,203720,204021,196718},
+        cd={191427,187827,1217605,212084,370965,1246167,198013,207407,258860},
+        core={263642,203782,162794,162243,473662,1226019,344859,344862,228477,473728,185123,204157,188499,
+            258920,204596,247454,217832},
+        util={217832,207684,202137,202138,196718,278326},
+        late={185123,258920,204596,204157}, calm={188501,1251417}},
+    EVOKER = {kick={351338}, control={360806,368970,358385}, move={358267}, def={363916,357170,373861,1291636,360827},
+        heal={360995,366155,355913,364343,355936}, cd={375087,395152,363534,374227,404977,370553,370537,403631,357210,374968,359816,406732},
+        core={361469,356995,395160,362969,357208,359073,409311,370665,396286}, click={364342},
+        util={358385,360806,368970,390386,372048,370665,374251,365585,360823,406732,374968,357170,363916,369459},
+        late={357208,356995,409311}, calm={361227,361178}},
+}
+NRF.Bars.Tartarus.cleanse = {
+    [4987]=true, [213644]=true, [440013]=true, [527]=true, [213634]=true, [440006]=true, [32375]=true,
+    [77130]=true, [51886]=true, [440012]=true, [383013]=true, [475]=true, [218164]=true, [115450]=true,
+    [88423]=true, [2782]=true, [440015]=true, [365585]=true, [360823]=true, [374251]=true,
+    [19801]=true, [528]=true, [370]=true, [378773]=true, [30449]=true, [2908]=true, [278326]=true,
+}
+-- Chastise only stuns when the player has Censure.
+NRF.Bars.Tartarus.stunTalent = {[88625]=200199}
+-- These replacements change what their base button does. Never put the base on the bar for them.
+NRF.Bars.Tartarus.manualBase = {[33076]=17, [51485]=2484, [157997]=120}
+NRF.Bars.Tartarus.stealth = {[1833]=true}
+NRF.Bars.Tartarus.keepOnly = {[389539]="def", [5782]="core", [217832]="core"}
+NRF.Bars.Tartarus.area = {
+    [384100]=true, [1244088]=true, [376079]=true, [436358]=true, [6343]=true, [1680]=true, [190411]=true,
+    [114165]=true, [26573]=true, [53385]=true, [259495]=true, [257620]=true, [271877]=true, [280719]=true,
+    [426591]=true, [51723]=true, [194509]=true, [34861]=true, [596]=true, [421453]=true, [108199]=true,
+    [1263824]=true, [1249658]=true, [439843]=true, [50842]=true, [43265]=true, [5394]=true, [73920]=true,
+    [188443]=true, [187874]=true, [157997]=true, [157980]=true, [383121]=true, [153561]=true,
+    [120]=true, [1449]=true, [190356]=true, [1248829]=true, [80240]=true, [1217413]=true, [388615]=true,
+    [325153]=true, [101546]=true, [322729]=true, [392983]=true, [102359]=true, [102793]=true, [48438]=true,
+    [1243807]=true, [204066]=true, [213764]=true, [77758]=true, [202137]=true, [202138]=true, [258860]=true,
+    [258920]=true, [204596]=true, [247454]=true, [373861]=true, [1291636]=true, [360827]=true, [355936]=true,
+    [374968]=true, [359816]=true, [396286]=true,
+    [46968]=true, [385952]=true, [5246]=true, [6544]=true, [1161]=true, [386071]=true, [1160]=true,
+    [97462]=true, [227847]=true, [228920]=true, [260708]=true, [385059]=true, [6572]=true,
+    [31935]=true, [115750]=true, [375576]=true, [255937]=true, [204019]=true, [53600]=true, [415091]=true,
+    [109248]=true, [1261193]=true, [1250646]=true, [13877]=true, [8122]=true, [64843]=true, [62618]=true,
+    [207167]=true, [51052]=true, [279302]=true, [1263569]=true, [49184]=true,
+    [192058]=true, [51485]=true, [51490]=true, [192077]=true, [1064]=true, [8143]=true, [384352]=true,
+    [114051]=true, [114052]=true, [444995]=true, [108280]=true, [98008]=true, [31661]=true, [122]=true,
+    [113724]=true, [84714]=true, [321507]=true, [30283]=true, [5484]=true, [1122]=true, [105174]=true,
+    [119381]=true, [116844]=true, [198898]=true, [101545]=true, [123904]=true, [132578]=true, [443028]=true,
+    [115310]=true, [121253]=true, [115181]=true, [113656]=true, [467307]=true, [78675]=true, [99]=true,
+    [132469]=true, [106898]=true, [740]=true, [93402]=true, [179057]=true, [1234195]=true, [207684]=true,
+    [195072]=true, [344865]=true, [189110]=true, [198793]=true, [196718]=true, [191427]=true, [212084]=true,
+    [370965]=true, [1246167]=true, [198013]=true, [228477]=true, [188499]=true, [368970]=true, [358385]=true,
+    [355913]=true, [375087]=true, [363534]=true, [374227]=true, [403631]=true, [357210]=true, [362969]=true,
+    [357208]=true, [359073]=true, [395160]=true,
+}
 end)

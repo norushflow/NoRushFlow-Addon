@@ -1,0 +1,114 @@
+Client	Klasse	Zauber	Name	Tasten je Spezialisierung
+Forever	DRUID	768	Cat Form	Umschalt-4 (Flex II): 1; 4 (Flex I): 2,3
+Forever	DRUID	774	Rejuvenation	2 (Kern II): 3; Umschalt-3 (Heilung / Schutz): 1,2
+Forever	DRUID	5176	Wrath	1 (Kern I): 1; Umschalt-1 (Ergänzung I): 3
+Forever	DRUID	5185	Healing Touch	1 (Kern I): 3; 3 (Selbsthilfe): 1,2
+Forever	HUNTER	2973	Raptor Strike	Umschalt-2 (Ergänzung II): 1,2; 1 (Kern I): 3
+Forever	HUNTER	3044	Arcane Shot	1 (Kern I): 1,2; 2 (Kern II): 3
+Forever	HUNTER	19434	Aimed Shot	2 (Kern II): 1,2; E (Offensiv II): 3
+Forever	HUNTER	20043	Aspect of the Wild	9 (Gruppenbuff): 1,3; Umschalt-9 (Gruppen-CD): 2
+Forever	MAGE	116	Frostbolt	Umschalt-F10 (Kontrolle III): 1,2; 1 (Kern I): 3
+Forever	MAGE	543	Fire Ward	8 (Defensive I): 1,2; Umschalt-E (Zusatz-CD II): 3
+Forever	MAGE	2136	Fire Blast	Umschalt-2 (Ergänzung II): 1; 2 (Kern II): 2,3
+Forever	MAGE	6143	Frost Ward	Umschalt-8 (Defensive II): 1,2; Umschalt-3 (Heilung / Schutz): 3
+Forever	PALADIN	635	Holy Light	1 (Kern I): 1; 3 (Selbsthilfe): 2,3
+Forever	PALADIN	642	Divine Shield	8 (Defensive I): 1,3; Umschalt-E (Zusatz-CD II): 2
+Forever	PALADIN	679	Holy Strike	Umschalt-1 (Ergänzung I): 1; 1 (Kern I): 2,3
+Forever	PALADIN	19746	Concentration Aura	Strg-E (Selten III): 1; Strg-X (Selten II): 2,3
+Forever	PALADIN	20154	Seal of Righteousness	Umschalt-4 (Flex II): 1; Strg-E (Selten III): 2; 4 (Flex I): 3
+Forever	PALADIN	20271	Judgement	Umschalt-2 (Ergänzung II): 1; 7 (Spurt / Spott): 2; 2 (Kern II): 3
+Forever	PALADIN	26573	Consecration	4 (Flex I): 1; 2 (Kern II): 2; Umschalt-1 (Ergänzung I): 3
+Forever	PRIEST	139	Renew	Umschalt-1 (Ergänzung I): 1; 2 (Kern II): 2; Umschalt-3 (Heilung / Schutz): 3
+Forever	PRIEST	585	Smite	4 (Flex I): 1,2; 1 (Kern I): 3
+Forever	PRIEST	2050	Lesser Heal	1 (Kern I): 1,2; 3 (Selbsthilfe): 3
+Forever	PRIEST	2054	Heal	1 (Kern I): 1,2; 3 (Selbsthilfe): 3
+Forever	PRIEST	2651	Elune's Grace	Umschalt-3 (Heilung / Schutz): 1,2; Umschalt-Q (Zusatz-CD I): 3
+Forever	PRIEST	2944	Devouring Plague	E (Offensiv II): 1,2; Umschalt-1 (Ergänzung I): 3
+Forever	PRIEST	13908	Desperate Prayer	Umschalt-3 (Heilung / Schutz): 1,2; Umschalt-Q (Zusatz-CD I): 3
+Forever	PRIEST	1277370	Divine Grace	Umschalt-4 (Flex II): 1; Umschalt-Q (Zusatz-CD I): 2
+Forever	PRIEST	1277462	Contingency Plan	Umschalt-4 (Flex II): 1; Umschalt-Q (Zusatz-CD I): 2
+Forever	ROGUE	1329283	Shank	E (Offensiv II): 1,3; Umschalt-E (Zusatz-CD II): 2
+Forever	SHAMAN	331	Healing Wave	3 (Selbsthilfe): 1,2; 1 (Kern I): 3
+Forever	SHAMAN	403	Lightning Bolt	1 (Kern I): 1; 2 (Kern II): 2; Umschalt-2 (Ergänzung II): 3
+Forever	SHAMAN	1064	Chain Heal	Umschalt-3 (Heilung / Schutz): 1,2; Umschalt-1 (Ergänzung I): 3
+Forever	SHAMAN	5675	Mana Spring Totem	9 (Gruppenbuff): 3; Umschalt-9 (Gruppen-CD): 1
+Forever	SHAMAN	8024	Flametongue Weapon	Strg-2 (Selten IV): 1,3; Strg-4 (Selten VI): 2
+Forever	SHAMAN	8050	Flame Shock	2 (Kern II): 1; 1 (Kern I): 2
+Forever	WARLOCK	172	Corruption	2 (Kern II): 1; Umschalt-2 (Ergänzung II): 2
+Forever	WARLOCK	6229	Shadow Ward	Umschalt-8 (Defensive II): 1,3; Umschalt-E (Zusatz-CD II): 2
+Forever	WARLOCK	6353	Soul Fire	E (Offensiv II): 1; Q (Offensiv I): 2,3
+Forever	WARRIOR	100	Charge	7 (Spurt / Spott): 1,2; Umschalt-7 (Mobilität II): 3
+Forever	WARRIOR	871	Shield Wall	Umschalt-8 (Defensive II): 1,2; 8 (Defensive I): 3
+Forever	WARRIOR	1680	Whirlwind	Umschalt-E (Zusatz-CD II): 1; 2 (Kern II): 2
+Forever	WARRIOR	2457	Battle Stance	4 (Flex I): 1,2; Umschalt-4 (Flex II): 3
+Forever	WARRIOR	6343	Thunder Clap	Umschalt-F10 (Kontrolle III): 1; Umschalt-2 (Ergänzung II): 3
+Forever	WARRIOR	7386	Sunder Armor	Umschalt-0 (Gruppenhilfe II): 1,2; 2 (Kern II): 3
+Forever	WARRIOR	18499	Berserker Rage	Umschalt-3 (Heilung / Schutz): 1,2; Umschalt-E (Zusatz-CD II): 3
+Retail	DEATHKNIGHT	43265	Death and Decay	Umschalt-2 (Ergänzung II): 250; Umschalt-4 (Flex II): 251,252
+Retail	DEATHKNIGHT	48265	Death's Advance	7 (Spurt / Spott): 251,252; Umschalt-7 (Mobilität II): 250
+Retail	DEATHKNIGHT	48743	Death Pact	Umschalt-3 (Heilung / Schutz): 251,252; Umschalt-E (Zusatz-CD II): 250
+Retail	DEATHKNIGHT	316239	Rune Strike	1 (Kern I): 251; 2 (Kern II): 250; Umschalt-1 (Ergänzung I): 252
+Retail	DEATHKNIGHT	439843	Reaper's Mark	E (Offensiv II): 250; Umschalt-E (Zusatz-CD II): 251
+Retail	DEMONHUNTER	185123	Throw Glaive	Umschalt-2 (Ergänzung II): 1480; 4 (Flex I): 577; Umschalt-4 (Flex II): 581
+Retail	DEMONHUNTER	198589	Blur	3 (Selbsthilfe): 577; 8 (Defensive I): 1480
+Retail	DEMONHUNTER	198793	Vengeful Retreat	8 (Defensive I): 577; Umschalt-8 (Defensive II): 581,1480
+Retail	DEMONHUNTER	207684	Sigil of Misery	F10 (CC / Slow): 577,1480; Umschalt-F8 (Kontrolle II): 581
+Retail	DEMONHUNTER	258920	Immolation Aura	Umschalt-2 (Ergänzung II): 577; 4 (Flex I): 581
+Retail	DRUID	774	Rejuvenation	Umschalt-2 (Ergänzung II): 105; Umschalt-3 (Heilung / Schutz): 102
+Retail	DRUID	8921	Moonfire	2 (Kern II): 105; Umschalt-1 (Ergänzung I): 102,104
+Retail	DRUID	22812	Barkskin	3 (Selbsthilfe): 103; 8 (Defensive I): 102,104,105
+Retail	DRUID	61336	Survival Instincts	8 (Defensive I): 103; Umschalt-8 (Defensive II): 104
+Retail	DRUID	213764	Swipe	4 (Flex I): 104; Umschalt-4 (Flex II): 103
+Retail	DRUID	391528	Convoke the Spirits	Umschalt-Q (Zusatz-CD I): 105; Umschalt-E (Zusatz-CD II): 102,103,104
+Retail	EVOKER	356995	Disintegrate	1 (Kern I): 1473; 2 (Kern II): 1467
+Retail	EVOKER	357208	Fire Breath	Umschalt-2 (Ergänzung II): 1467,1473; Umschalt-4 (Flex II): 1468
+Retail	EVOKER	357210	Deep Breath	E (Offensiv II): 1467,1468; Umschalt-Q (Zusatz-CD I): 1473
+Retail	EVOKER	370553	Tip the Scales	Q (Offensiv I): 1468; Umschalt-Q (Zusatz-CD I): 1467; Umschalt-E (Zusatz-CD II): 1473
+Retail	EVOKER	374227	Zephyr	Umschalt-E (Zusatz-CD II): 1468; Umschalt-9 (Gruppen-CD): 1467,1473
+Retail	HUNTER	56641	Steady Shot	1 (Kern I): 254,255; 2 (Kern II): 253
+Retail	HUNTER	185358	Arcane Shot	2 (Kern II): 254; Umschalt-1 (Ergänzung I): 253; Umschalt-2 (Ergänzung II): 255
+Retail	HUNTER	199483	Camouflage	Strg-3 (Selten V): 254; Strg-4 (Selten VI): 253,255
+Retail	MAGE	55342	Mirror Image	E (Offensiv II): 63; Umschalt-E (Zusatz-CD II): 64
+Retail	MAGE	2120	Flamestrike	Umschalt-2 (Ergänzung II): 63; Umschalt-Q (Zusatz-CD I): 63
+Retail	MAGE	1254851	Flamestrike	Umschalt-2 (Ergänzung II): 63; Umschalt-Q (Zusatz-CD I): 63
+Retail	MONK	100784	Blackout Kick	2 (Kern II): 270; Umschalt-2 (Ergänzung II): 268,269
+Retail	MONK	107428	Rising Sun Kick	2 (Kern II): 269; Umschalt-2 (Ergänzung II): 270
+Retail	MONK	109132	Roll	7 (Spurt / Spott): 269,270; Umschalt-7 (Mobilität II): 268
+Retail	MONK	115008	Chi Torpedo	7 (Spurt / Spott): 269,270; Umschalt-7 (Mobilität II): 268
+Retail	MONK	116670	Vivify	3 (Selbsthilfe): 270; Umschalt-3 (Heilung / Schutz): 269
+Retail	MONK	119996	Transcendence: Transfer	Umschalt-7 (Mobilität II): 270; Umschalt-4 (Flex II): 269
+Retail	MONK	322101	Expel Harm	3 (Selbsthilfe): 268,269; Umschalt-8 (Defensive II): 270
+Retail	MONK	434766	Transcendence: Transfer	Umschalt-7 (Mobilität II): 270; Umschalt-4 (Flex II): 269
+Retail	PALADIN	633	Lay on Hands	4 (Flex I): 65; Umschalt-4 (Flex II): 66,70
+Retail	PALADIN	1022	Blessing of Protection	Umschalt-9 (Gruppen-CD): 66,70; Umschalt-4 (Flex II): 65
+Retail	PALADIN	31884	Avenging Wrath	Q (Offensiv I): 66,70; E (Offensiv II): 65
+Retail	PALADIN	35395	Crusader Strike	2 (Kern II): 65,66; 4 (Flex I): 70
+Retail	PALADIN	190784	Divine Steed	7 (Spurt / Spott): 65,70; Umschalt-7 (Mobilität II): 66
+Retail	PALADIN	375576	Divine Toll	Q (Offensiv I): 65; E (Offensiv II): 66,70
+Retail	PRIEST	17	Power Word: Shield	Umschalt-2 (Ergänzung II): 257; Umschalt-3 (Heilung / Schutz): 256,258
+Retail	PRIEST	585	Smite	1 (Kern I): 257; 2 (Kern II): 258; Umschalt-1 (Ergänzung I): 256
+Retail	PRIEST	586	Fade	8 (Defensive I): 257; Umschalt-8 (Defensive II): 256
+Retail	PRIEST	589	Shadow Word: Pain	2 (Kern II): 257; Umschalt-2 (Ergänzung II): 256; Umschalt-4 (Flex II): 258
+Retail	PRIEST	8092	Mind Blast	1 (Kern I): 258; 2 (Kern II): 256
+Retail	PRIEST	8122	Psychic Scream	Umschalt-6 (Stun / Kontrolle): 256,258; F8 (CC / Wurzel): 257
+Retail	PRIEST	10060	Power Infusion	Q (Offensiv I): 256,257; Umschalt-Q (Zusatz-CD I): 258
+Retail	PRIEST	19236	Desperate Prayer	Umschalt-3 (Heilung / Schutz): 257; 8 (Defensive I): 256; Umschalt-8 (Defensive II): 258
+Retail	ROGUE	5277	Evasion	Umschalt-Q (Zusatz-CD I): 259; Umschalt-4 (Flex II): 260
+Retail	SHAMAN	546	Water Walking	Strg-X (Selten II): 262,263; Strg-E (Selten III): 264
+Retail	SHAMAN	188196	Lightning Bolt	2 (Kern II): 262,264; Umschalt-2 (Ergänzung II): 263
+Retail	SHAMAN	188443	Chain Lightning	4 (Flex I): 262; Umschalt-4 (Flex II): 263
+Retail	SHAMAN	378081	Nature's Swiftness	Q (Offensiv I): 264; Umschalt-Q (Zusatz-CD I): 262; Umschalt-E (Zusatz-CD II): 263
+Retail	SHAMAN	443454	Ancestral Swiftness	Q (Offensiv I): 264; Umschalt-Q (Zusatz-CD I): 262
+Retail	SHAMAN	444995	Surging Totem	E (Offensiv II): 263; 4 (Flex I): 264
+Retail	WARLOCK	172	Corruption	2 (Kern II): 266; Umschalt-2 (Ergänzung II): 265,267
+Retail	WARLOCK	686	Shadow Bolt	1 (Kern I): 266; 2 (Kern II): 265,267
+Retail	WARRIOR	100	Charge	7 (Spurt / Spott): 71,72; Umschalt-7 (Mobilität II): 73
+Retail	WARRIOR	1464	Slam	1 (Kern I): 71; Umschalt-1 (Ergänzung I): 72,73
+Retail	WARRIOR	6343	Thunder Clap	2 (Kern II): 73; Umschalt-4 (Flex II): 72
+Retail	WARRIOR	6544	Heroic Leap	Umschalt-7 (Mobilität II): 71,72; Umschalt-4 (Flex II): 73
+Retail	WARRIOR	107574	Avatar	Q (Offensiv I): 71,73; E (Offensiv II): 72
+Retail	WARRIOR	163201	Execute	Umschalt-1 (Ergänzung I): 71; Umschalt-2 (Ergänzung II): 72
+Retail	WARRIOR	227847	Bladestorm	E (Offensiv II): 72; Umschalt-Q (Zusatz-CD I): 71
+Retail	WARRIOR	228920	Ravager	E (Offensiv II): 73; Umschalt-Q (Zusatz-CD I): 71
+Retail	WARRIOR	376079	Champion's Spear	Umschalt-Q (Zusatz-CD I): 73; Umschalt-E (Zusatz-CD II): 71,72
+Retail	WARRIOR	436358	Demolish	Umschalt-Q (Zusatz-CD I): 73; Umschalt-E (Zusatz-CD II): 71

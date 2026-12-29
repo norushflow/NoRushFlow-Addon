@@ -28,7 +28,7 @@ local function create(parent,bar)
     hp:EnableMouse(false)
     local bg = hp:CreateTexture(nil,"BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(.03,.07,.08,.84)
+    bg:SetColorTexture(unpack(color.plate))
     face.hp,face.arrow = hp,{}
     for i=1,6 do
         local stroke = face:CreateTexture(nil,"ARTWORK")
@@ -82,7 +82,7 @@ local function iconSlot(row,i)
     slot:EnableMouse(false)
     local rim=slot:CreateTexture(nil,"BACKGROUND")
     rim:SetAllPoints()
-    rim:SetColorTexture(.025,.055,.065,.95)
+    rim:SetColorTexture(unpack(color.plateRim))
     slot.icon=slot:CreateTexture(nil,"ARTWORK")
     slot.icon:SetPoint("TOPLEFT",1,-1)
     slot.icon:SetPoint("BOTTOMRIGHT",-1,1)
@@ -240,7 +240,7 @@ local function syncWarnings(face)
     local shield=warning(face,"BorderShield","shield")
     local aimed=warning(face,"CastTargetIndicator","aimed")
     local important=warning(face,"ImportantCastIndicator","important")
-    local tint=(aimed or important) and color.danger or shield and color.muted or color.gold
+    local tint=(aimed or important) and color.danger or shield and color.muted or color.cast
     face.cast.fill:SetStatusBarColor(unpack(tint))
 end
 
@@ -358,12 +358,12 @@ local function plateColor(unit)
         if UI.Public(denied) and denied then return tagged end
         -- Neutral creatures can also be attacked. Check reaction first.
         local reaction = UnitReaction and UnitReaction(unit,"player")
-        if UI.Public(reaction) and reaction == 4 then return color.gold end
+        if UI.Public(reaction) and reaction == 4 then return color.neutral end
     end
     local hostile = UnitCanAttack("player",unit)
     if UI.Public(hostile) and hostile then return color.danger end
     local friendly = UnitIsFriend("player",unit)
-    return UI.Public(friendly) and friendly and color.success or color.gold
+    return UI.Public(friendly) and friendly and color.success or color.neutral
 end
 
 local function updateColor(face,unit)

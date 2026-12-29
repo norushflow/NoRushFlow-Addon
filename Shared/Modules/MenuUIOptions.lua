@@ -1,5 +1,72 @@
 local _, Project = ...
-Project.Register("Both", "NRF", function(...)
+-- "Design: gemeinsam / bisher" (zentrale #42). Saves the choice only; it applies when the player reloads.
+function Project.BuildDesignSwitch(section, style, ui, y, message)
+    local function tr(german, english) return GetLocale() == "deDE" and german or Project.Inline(german, english) end
+    local label = style.Text(section, "body")
+    label:SetPoint("LEFT", section, "TOPLEFT", 0, -y - 16)
+    label:SetText(tr("Design", "Design") .. ":")
+    local buttons = {label = label}
+    local function show()
+        style.Select(buttons.shared, ui.design ~= "classic")
+        style.Select(buttons.classic, ui.design == "classic")
+    end
+    local function add(key, text, x, value)
+        local b = style.Button(CreateFrame("Button", nil, section, "UIPanelButtonTemplate"))
+        b:SetSize(126, 24)
+        b:SetPoint("TOPLEFT", x, -y - 4)
+        b:SetText(text)
+        b:SetScript("OnClick", function()
+            ui.design = value
+            show()
+            message(tr("Design gespeichert. Mit /reload anwenden.", "Design saved. Apply it with /reload."))
+        end)
+        buttons[key] = b
+    end
+    add("shared", tr("gemeinsam", "shared"), 90, nil)
+    add("classic", tr("bisher", "previous"), 220, "classic")
+    show()
+    section.design = buttons
+    return 36
+end
+
+if Project.client ~= "Forever" then return end
+function Project.UnitClassColor(unit)
+    if not UnitClass then return end
+    if unit ~= "player" and UnitIsPlayer then
+        local player = UnitIsPlayer(unit)
+        if (issecretvalue and issecretvalue(player)) or not player then return end
+    end
+    local _, token = UnitClass(unit)
+    if (issecretvalue and issecretvalue(token)) or not token then return end
+    local look = Project.ForeverLook
+    if look and look.Class[token] then return look.Class[token] end
+    return (RAID_CLASS_COLORS and RAID_CLASS_COLORS[token])
+        or (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(token))
+end
+
+function Project.ClassColorPreview(parent, style, width, centered)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame:SetSize(width, 32)
+    local label = style.Text(frame, "body")
+    label:SetPoint(centered and "TOP" or "TOPLEFT", 0, 0)
+    label:SetText(GetLocale() == "deDE" and "Klassenfarbe" or Project.Inline("Klassenfarbe", "Class color"))
+    local sample = frame:CreateTexture(nil, "ARTWORK")
+    sample:SetSize(width, 8)
+    sample:SetPoint("BOTTOM")
+    local function refresh()
+        local color = Project.UnitClassColor("player")
+        if color then
+            sample:SetColorTexture(color.r, color.g, color.b)
+            sample:Show()
+        else sample:Hide() end
+    end
+    refresh()
+    frame:SetScript("OnShow", refresh)
+    frame.label = label
+    return frame
+end
+
+Project.Register("Forever", "NRF", function(...)
 local _, NRF, config = ...
 local legacyUI = {Forever = "Foreverbuddyui", Retail = "AzerothBuddyUI"}
 
@@ -160,7 +227,6 @@ function NRF.BuildUIOptions(parent)
         local bagsWrapped = bagsLabel.GetStringHeight and (bagsLabel:GetStringHeight() or 0) > 20
         local windowWrapped = bagWindowCheck(bagY - (bagsWrapped and 44 or 28))
         local height = (wrapped and 124 or 108) + (bagsWrapped and 44 or 28) + (windowWrapped and 44 or 28)
-        section:SetHeight(height)
         section.extraHeight = height - 78
     else
         local wrapped = bagWindowCheck(-80)
@@ -202,19 +268,34 @@ function NRF.BuildUIOptions(parent)
             section.toasts = toasts
             height = height + 28
         end
-        if Project.client == "Forever" and Project.BuildForeverFramePicker then
-            section.framePicker = Project.BuildForeverFramePicker(section,style,346)
-            section.framePicker:SetPoint("TOPLEFT",0,-height-8)
-            height = height + 76
-            if Project.BuildForeverCooldownPicker then
-                section.cooldownPicker = Project.BuildForeverCooldownPicker(section,style,346)
-                section.cooldownPicker:SetPoint("TOPLEFT",0,-height-8)
-                height = height + 88
-            end
+        local space = Project.QuestSpace
+        if space then
+            local toggle = CreateFrame("CheckButton", nil, section, "UICheckButtonTemplate")
+            style.Check(toggle)
+            toggle:SetSize(28, 28)
+            toggle:SetPoint("TOPLEFT", -3, -height)
+            toggle:SetChecked(space.IsEnabled())
+            toggle:SetScript("OnClick", function(self) space.SetEnabled(self:GetChecked() and true or false) end)
+            local text = style.Text(section, "body")
+            text:SetPoint("LEFT", toggle, "RIGHT", 6, 0)
+            text:SetText(GetLocale() == "deDE" and "Leertaste für Quests" or Project.Inline("Leertaste für Quests", "Space bar for quests"))
+            section.questSpace = toggle
+            height = height + 28
         end
-        section:SetHeight(height)
+        if Project.GuideChoice then height = height + Project.GuideChoice.Attach(section, style, height) end
+        if Project.ApplyForeverDesign then height = height + Project.BuildDesignSwitch(section, style, uiDB, height, NRF.Message) end
+        if Project.BuildForeverCooldownPicker then
+            section.cooldownPicker = Project.BuildForeverCooldownPicker(section,style,346)
+            section.cooldownPicker:SetPoint("TOPLEFT",0,-height-8)
+            height = height + 58
+        end
+        height = height + Project.BuildPresetVolume(section, style, uiDB, height)
         section.extraHeight = height - 78
     end
+    section.classColor = Project.ClassColorPreview(section, style, 346)
+    section.classColor:SetPoint("TOPLEFT", 0, -86 - section.extraHeight)
+    section.extraHeight = section.extraHeight + 40
+    section:SetHeight(78 + section.extraHeight)
     return section
 end
 end)

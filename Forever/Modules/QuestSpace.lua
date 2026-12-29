@@ -6,7 +6,7 @@ local uiDB = config.account.ui
 -- The key is bound only outside combat (SetOverrideBindingClick is protected) and released again
 -- as soon as the window closes, so jumping stays untouched everywhere else.
 local Q = {}
-UI.QuestSpace = Q
+UI.QuestSpace, NRF.QuestSpace = Q, Q -- the menu shows the switch
 
 local CHAT_ICON = 132053 -- plain blue gossip bubble; vendors, trainers, flight masters etc. use other icons
 local owner = CreateFrame("Frame", nil, UIParent)

@@ -1,5 +1,5 @@
 local _, Project = ...
-Project.Register("Both", "NRF", function(...)
+Project.Register("Forever", "NRF", function(...)
 local _, NRF = ...
 local Bars = NRF.Bars
 local de = GetLocale() == "deDE"
@@ -17,13 +17,37 @@ local Compiler, Store = NRF.RotationCompiler, NRF.RotationStore
 local currentClass, currentSpec, records = Store.Class, Store.Spec, Store.Records
 local serial, setSerial, migrateLegacy = Store.Serial, Store.SetSerial, Store.Migrate
 
-function NRF.GetRotationSpells()
+function NRF.GetRotationSpells(unsorted)
     local list, seen, byID = {}, {}, {}
-    local function add(name, icon, assistant)
-        if Bars.Text(name) and not seen[name] then
-            seen[name] = true
-            list[#list + 1] = {name = name, icon = icon, assistant = assistant}
+    local function add(name, icon, assistant, id, rank)
+        if not Bars.Text(name) then return end
+        local entry = {name = name, icon = icon, assistant = assistant, id = id, rank = rank}
+        local index = seen[name]
+        if not index then
+            list[#list + 1] = entry
+            seen[name] = #list
+        elseif rank and rank > (list[index].rank or 0) then
+            list[index] = entry
         end
+        return entry
+    end
+    local function remember(id, entry)
+        if Bars.Number(id) and id > 0 then byID[id] = entry or byID[id] or false end
+    end
+    local function learn(item, active)
+        if not Bars.Table(item) or not Bars.Public(item.itemType) then return end
+        local id = Bars.Number(item.spellID) and item.spellID > 0 and item.spellID or item.actionID
+        local entry = false
+        if active and item.itemType == Enum.SpellBookItemType.Spell and Bars.Public(item.isOffSpec)
+            and not item.isOffSpec and Bars.Public(item.isPassive) and not item.isPassive and Bars.Number(id) and id > 0 then
+            local rank = Bars.Text(item.subName) and tonumber(item.subName:match("%d+"))
+            entry = add(item.name, Bars.Public(item.iconID) and item.iconID or nil, nil, id, rank) or false
+            if entry and Bars.Number(item.actionID) and item.actionID > 0 then entry.actionID = item.actionID end
+            if entry and rank then entry.rankText=item.subName end
+        elseif item.itemType ~= Enum.SpellBookItemType.Spell
+            and item.itemType ~= Enum.SpellBookItemType.FutureSpell then return end
+        remember(item.actionID, entry)
+        remember(item.spellID, entry)
     end
     local assisted = Project.client == "Retail" and C_AssistedCombat
     if assisted and Bars.Call(assisted.IsAvailable) and C_Spell then
@@ -32,33 +56,36 @@ function NRF.GetRotationSpells()
         if Bars.Table(spell) then add(spell.name, spell.iconID, spellID) end
     end
     local api = C_SpellBook
-    if api and api.GetNumSpellBookSkillLines then
-        local bank = Enum.SpellBookSpellBank.Player
-        for line = 1, api.GetNumSpellBookSkillLines() do
-            local info = api.GetSpellBookSkillLineInfo(line)
-            if info and (not info.offSpecID or info.offSpecID == 0) then
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+    local count = api and bank and Enum.SpellBookItemType and Bars.Call(api.GetNumSpellBookSkillLines)
+    if Bars.Number(count) and count <= 100 then
+        for line = 1, count do
+            local info = Bars.Call(api.GetSpellBookSkillLineInfo, line)
+            if Bars.Table(info) and Bars.Number(info.itemIndexOffset) and Bars.Number(info.numSpellBookItems)
+                and info.numSpellBookItems <= 1000 then
+                local active = Bars.Public(info.offSpecID) and (not info.offSpecID or info.offSpecID == 0)
                 for slot = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
-                    local item = api.GetSpellBookItemInfo(slot, bank)
-                    if item and item.itemType == Enum.SpellBookItemType.Spell and not item.isOffSpec then
-                        local entry = not item.isPassive and Bars.Text(item.name)
-                            and {name = item.name, icon = item.iconID} or false
-                        if Bars.Number(item.actionID) then byID[item.actionID] = byID[item.actionID] or entry end
-                        if Bars.Number(item.spellID) then byID[item.spellID] = byID[item.spellID] or entry end
-                        if entry then add(entry.name, entry.icon) end
-                    end
+                    learn(Bars.Call(api.GetSpellBookItemInfo, slot, bank), active)
                 end
             end
         end
-    elseif GetNumSpellTabs then
+    elseif GetNumSpellTabs and GetSpellTabInfo and GetSpellBookItemInfo and IsPassiveSpell
+        and GetSpellBookItemName and GetSpellBookItemTexture then
         for line = 1, GetNumSpellTabs() do
-            local _, _, offset, count = GetSpellTabInfo(line)
-            for slot = offset + 1, offset + count do
-                if GetSpellBookItemInfo(slot, "spell") == "SPELL" and not IsPassiveSpell(slot, "spell") then
-                    add(GetSpellBookItemName(slot, "spell"), GetSpellBookItemTexture(slot, "spell"))
+            local _, _, offset, size = GetSpellTabInfo(line)
+            for slot = offset + 1, offset + size do
+                local kind, id = GetSpellBookItemInfo(slot, "spell")
+                if kind == "SPELL" and not IsPassiveSpell(slot, "spell") then
+                    local name, sub = GetSpellBookItemName(slot, "spell")
+                    local rank = Bars.Text(sub) and tonumber(sub:match("%d+"))
+                    local entry = add(name, GetSpellBookItemTexture(slot, "spell"), nil, id, rank)
+                    if entry and rank then entry.rankText=sub end
+                    if Bars.Number(id) then byID[id] = entry end
                 end
             end
         end
     end
+    if unsorted then return list, byID end
     table.sort(list, function(a,b)
         if a.assistant ~= b.assistant then return a.assistant ~= nil end
         return a.name < b.name
@@ -82,24 +109,18 @@ local function upcomingSpells(learned, kind)
     local function consider(id)
         if not Bars.Number(id) then return end
         local ok, required = pcall(levelOf, id)
-        if not (ok and Bars.Number(required) and required > level) then return end
-        local name, icon
-        if C_Spell and C_Spell.GetSpellInfo then
-            local okInfo, info = pcall(C_Spell.GetSpellInfo, id)
-            if okInfo and type(info) == "table" then name, icon = info.name, info.iconID end
-        end
-        if not name and GetSpellInfo then
-            local okInfo, n, _, i = pcall(GetSpellInfo, id)
-            if okInfo then name, icon = n, i end
-        end
+        if not (ok and Bars.Number(required) and required > 0) then return end
+        -- Forever: the level alone teaches nothing. Until it is bought the spell stays in this list.
+        local trainer = required <= level
+        local name, icon = Bars.SpellName(id)
         if Bars.Text(name) and not seen[name] then
             seen[name] = true
-            list[#list + 1] = {name = name, icon = icon, level = required, locked = true}
+            list[#list + 1] = {name = name, icon = icon, level = required, locked = true, trainer = trainer or nil}
         end
     end
     local function walk(group)
         if type(group) ~= "table" then return end
-        for _, key in ipairs({"once", "cycle", "cd"}) do
+        for _, key in ipairs({"once", "cycle", "cd", "priority"}) do
             for _, entry in ipairs(group[key] or {}) do
                 if type(entry) == "table" then
                     for _, id in ipairs(entry) do consider(id) end
@@ -109,16 +130,12 @@ local function upcomingSpells(learned, kind)
             end
         end
     end
-    local spec = currentSpec()
-    local template = type(spec) == "number" and data[spec] or nil
+    local template, _, heal = NRF.RotationTemplate()
     if kind == "damage" then
         walk(data.start)
-        walk(template)
+        if template ~= data.start then walk(template) end
     else
-        -- Without an own heal template the class heal sequence applies, as in the presets.
-        local own = (template or data.start or {}).heal
-        local shared = data.heal and data[data.heal]
-        walk(type(own) == "table" and own or shared and shared.heal)
+        walk(heal)
     end
     table.sort(list, function(a, b)
         if a.level ~= b.level then return a.level < b.level end
@@ -143,19 +160,12 @@ local function extraSpells(learned)
     for _, spell in ipairs(learned) do byName[spell.name] = spell end
     local seen = {}
     for _, entry in ipairs(data) do
-        local id, name, icon = entry[1], nil, nil
-        if C_Spell and C_Spell.GetSpellInfo then
-            local ok, info = pcall(C_Spell.GetSpellInfo, id)
-            if ok and type(info) == "table" then name, icon = info.name, info.iconID end
-        end
-        if not name and GetSpellInfo then
-            local ok, result, _, texture = pcall(GetSpellInfo, id)
-            if ok then name, icon = result, texture end
-        end
+        local id = entry[1]
+        local name, icon = Bars.SpellName(id)
         local spell = Bars.Text(name) and byName[name]
         if spell and not seen[name] then
             seen[name] = true
-            list[#list + 1] = {id = id, name = name, icon = spell.icon, group = entry[2]}
+            list[#list + 1] = {id = spell.id or id, name = name, icon = spell.icon, group = entry[2]}
         elseif Bars.Text(name) and not seen[name] and levelOf and Bars.Number(level) then
             local ok, required = pcall(levelOf, id)
             if ok and Bars.Number(required) and required > level then
@@ -173,9 +183,11 @@ local function extraSpells(learned)
 end
 NRF.ExtraRotationSpells = extraSpells
 
-local function start(index)
+local templateDraft
+local function start(index, template)
+    templateDraft = template
     editing, draft, spells = index, {}, NRF.GetRotationSpells()
-    local old = records()[index]
+    local old = template or records()[index]
     upcoming, previewOffset = upcomingSpells(spells, old and old.preset), 0
     extras = extraSpells(spells)
     loadedSteps = old and old.steps
@@ -203,12 +215,12 @@ local function normalizedMacroBody(body)
 end
 
 local function queueIconRefresh()
-    if refreshPending or not C_Timer then return end
+    if refreshPending or not C_Timer or (not next(runners) and not next(iconLayers)) then return end
     refreshPending = true
     C_Timer.After(0, function()
         refreshPending = false
-        local getText = C_ActionBar and C_ActionBar.GetActionText or GetActionText
         local getTexture = C_ActionBar and C_ActionBar.GetActionTexture or GetActionTexture
+        local base = Bars.MacroBase()
         local macroRunners = {}
         for _, prefix in ipairs(actionBars) do
             for slot = 1, 12 do
@@ -221,20 +233,17 @@ local function queueIconRefresh()
                     if Bars.Public(icon) and icon and Bars.Number(action) then
                         local runner = macroRunners[action]
                         if runner == nil then
-                            local kind, index = Bars.Call(GetActionInfo, action)
-                            if kind == "macro" then
-                                local name = Bars.Call(getText, action)
-                                if Bars.Text(name) then
-                                    local candidate = runners[name]
-                                    index = candidate and candidate.rotationBody and Bars.MacroLookup(name) or nil
-                                end
-                                if Bars.Number(index) then
-                                    local actual, _, body = Bars.Call(GetMacroInfo, index)
-                                    runner = actual and runners[actual]
-                                    if not (runner and runner.rotationBody and
-                                        runner.rotationBody == normalizedMacroBody(body)) then
-                                        runner = nil
-                                    end
+                            local kind, index, sub = Bars.Call(GetActionInfo, action)
+                            if kind == "macro" and (sub == "spell" or sub == "item") then
+                                local label = Bars.Call(C_ActionBar and C_ActionBar.GetActionText or GetActionText, action)
+                                index = Bars.Text(label) and Bars.MacroLookup(label)
+                            end
+                            if kind == "macro" and base and Bars.Number(index) and index > base then
+                                local actual, _, body = Bars.Call(GetMacroInfo, index)
+                                runner = actual and runners[actual]
+                                if not (runner and runner.rotationBody and
+                                    runner.rotationBody == normalizedMacroBody(body)) then
+                                    runner = nil
                                 end
                             end
                             macroRunners[action] = runner or false
@@ -271,17 +280,18 @@ local function queueIconRefresh()
     end)
 end
 
-local quietUntil
+local quietUntil, errorFilter
 local function installRotationErrorFilter()
     local frame = UIErrorsFrame
     if not frame or frame:IsForbidden() or frame:IsProtected() or InCombatLockdown() then return end
     local onEvent = frame:GetScript("OnEvent")
-    if not onEvent then return end
-    frame:SetScript("OnEvent", function(self, event, ...)
+    if not onEvent or errorFilter then return end
+    errorFilter = function(self, event, ...)
         -- The macro marks each key press before attempting a cast.
         if event == "UI_ERROR_MESSAGE" and quietUntil and GetTime() <= quietUntil then return end
         return onEvent(self, event, ...)
-    end)
+    end
+    frame:SetScript("OnEvent", errorFilter)
 end
 
 local sequenceButtonName = Compiler.ButtonName
@@ -317,13 +327,7 @@ end
 NRF.BlockHelpers = {channeled = isChanneled}
 
 -- Resolves IDs for macro lines on both clients, including Forever's ranked spells.
-local function macroSpellName(spellID)
-    if not Bars.Number(spellID) then return end
-    local info = C_Spell and Bars.Call(C_Spell.GetSpellInfo, spellID)
-    if Bars.Table(info) and Bars.Text(info.name) then return info.name end
-    local name = Bars.Call(GetSpellInfo, spellID)
-    if Bars.Text(name) then return name end
-end
+local macroSpellName = Bars.SpellName
 
 -- Spells placed on the ground (list in the compiler): the sequence button cannot place them, so they get an own macro line.
 local groundIDs, groundNames, groundMissing = {}, {}, true
@@ -395,20 +399,31 @@ local barCommands = {ActionButton = "ACTIONBUTTON", MultiBarBottomLeftButton = "
     MultiBarLeftButton = "MULTIACTIONBAR4BUTTON", MultiBar5Button = "MULTIACTIONBAR5BUTTON",
     MultiBar6Button = "MULTIACTIONBAR6BUTTON", MultiBar7Button = "MULTIACTIONBAR7BUTTON"}
 local keyOwner, boundKeys, keyPending
-local warnedKeys = {}
+local warnedKeys, routeReasons = {}, {}
 
 local function bindBlockKeys()
     if InCombatLockdown() or not (SetOverrideBindingClick and GetBindingKey and RegisterStateDriver) then return end
     local found = {}
+    routeReasons = {}
     local getText = C_ActionBar and C_ActionBar.GetActionText or GetActionText
     -- Every action button holding a block macro, with the keys of the binding commands that press it.
     local function visit(button, ...)
-        if type(button) ~= "table" then return end
-        local action = button._state_action or button.action
+        if not Bars.Table(button) or (button.IsForbidden and button:IsForbidden()) then return end
+        local action = button._state_action
+        if not Bars.Number(action) then action = button.action end
         if not Bars.Number(action) and button.GetAttribute then action = button:GetAttribute("action") end
         local name = Bars.Number(action) and Bars.Call(getText, action)
         local runner = Bars.Text(name) and runners[name]
-        if not (runner and runner.usesBlocks) then return end
+        if not (runner and runner.usesBlocks and runner.rotationBody) then return "sequence" end
+        local index = Bars.MacroLookup(name)
+        if not index then return "index" end
+        if GetActionInfo then
+            local kind, id, sub = Bars.Call(GetActionInfo, action)
+            -- For a macro that shows a spell the client reports the spell. The bar label above names the macro.
+            if kind ~= "macro" or (id ~= index and sub ~= "spell" and sub ~= "item") then return "macro" end
+        end
+        local _, _, body = Bars.Call(GetMacroInfo, index)
+        if normalizedMacroBody(body) ~= runner.rotationBody then return "text" end
         local keys = {}
         for index = 1, select("#", ...) do
             local command = select(index, ...)
@@ -417,7 +432,7 @@ local function bindBlockKeys()
         found[#found + 1] = {name = name, keys = keys}
     end
     for prefix, command in pairs(barCommands) do
-        for slot = 1, 12 do visit(_G[prefix .. slot], command .. slot) end
+        for slot = 1, 12 do routeReasons[command .. slot] = visit(_G[prefix .. slot], command .. slot) end
     end
     -- Bar add-ons: Bartender4, Dominos and ElvUI (which names the binding of each button itself).
     for index = 1, 180 do
@@ -467,15 +482,39 @@ local function bindBlockKeys()
 end
 NRF.BindBlockKeys = bindBlockKeys
 
+-- Why a key does or does not start its sequence. nil: it does. Read-only outside combat.
+-- A macro that casts by itself needs no redirected key. The second value names that case.
+function NRF.KeyRouteReason(key, name)
+    if InCombatLockdown() then return "combat" end
+    bindBlockKeys()
+    local command=Bars.Call(GetBindingAction,key,false)
+    if not Bars.Text(command) or command=="" then return "key" end
+    local active=Bars.Call(GetBindingAction,key,true)
+    if Bars.Text(active) and active:match("^CLICK NRFSequenceNRFRot%d+:LeftButton$") then return end
+    local index=active==command and name and Bars.MacroLookup(name)
+    local body=index and select(3,Bars.Call(GetMacroInfo,index))
+    local runner=name and runners[name]
+    if Bars.Text(body) and (not body:find("/click NRFSequence",1,true)
+        or runner and runner.rotationBody and not runner.usesBlocks) then return nil,true end
+    return routeReasons[command] or "override"
+end
+
 local function queueKeyBinding()
     if keyPending or not C_Timer then return end
+    if not boundKeys or boundKeys == "" then
+        local active
+        for _, runner in pairs(runners) do
+            if runner.usesBlocks and runner.rotationBody then active = true break end
+        end
+        if not active then return end
+    end
     keyPending = true
     C_Timer.After(.2, function() keyPending = false; bindBlockKeys() end)
 end
 
 local function watchBlockKeys()
     local events = CreateFrame("Frame")
-    for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS",
+    for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS", "UPDATE_MACROS",
         "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORM",
         "PLAYER_SPECIALIZATION_CHANGED"}) do
         pcall(events.RegisterEvent, events, event)
@@ -552,36 +591,37 @@ local function macroBody(index)
     return normalizedMacroBody(select(3,GetMacroInfo(index)))
 end
 
-local function applySequence(record, body, options)
-    local key, steps = record.key, record.steps
+local function applySequence(record, body, options, preserve)
+    local key, steps, given = record.key, record.steps, body
     local plan, problem = Compiler.Compile(record, {game = game, body = body, mouseover = options})
     if not plan then return nil, problem end
     body = plan.body
-    -- Existing action-bar macros must have a live target even before the
-    -- character macro list is available during login.
-    if plan.runner then configure(key, plan.runner, record.resetMode, plan.friendlyOnly) end
-    local index, scope = Bars.MacroLookup(key)
+    local index, scope = Bars.MacroLookup(key,true)
     local dynamic = body:sub(1, #tooltipLine) == tooltipLine
     local icon = dynamic and questionIcon or steps[1].icon or questionIcon
     local actual=index and macroBody(index)
     local ok=index and actual==body
     local previous=normalizedMacroBody(record.body)
-    -- Default macros are shared by all specializations: a spec switch rewrites the other spec's body.
-    -- A sequence saved with an older macro format also replaces a changed text, but only its own macro.
-    local outdated = Compiler.IsAddonMacro(key) and scope == "character" and record.macroFormat ~= Compiler.MACRO_FORMAT
-    if not ok and index and (actual==previous or record.preset or outdated) then
-        ok=pcall(EditMacro,index,key,icon,body)
-    elseif scope=="missing" then
-        ok=pcall(CreateMacro,key,icon,body,true)
+    if preserve and not given and index and not ok and scope=="character" and actual==previous then
+        -- Long sequences with umlauts: 1.5.0 wrote another text for the same steps. Keep that macro running as it is.
+        local old = Compiler.Compile(record, {game = game, mouseover = options, byteLimit = true})
+        if old and old.body==actual then plan,body,ok=old,old.body,true end
     end
-    index=Bars.MacroLookup(key)
-    if not ok or not index or macroBody(index)~=body then
-        if outdated then
-            return nil,tr("Makro veraltet und nicht ersetzbar: Makro löschen, dann erzeugt die Folge es neu.",
-                "Macro outdated and could not be replaced: delete the macro and the sequence recreates it.")
+    if preserve then
+        if not ok or scope ~= "character" or actual ~= previous then return nil,"unverified" end
+    elseif not ok then
+        if index and actual and actual == previous and scope == "character" and Compiler.IsAddonMacro(key) then
+            ok=(Bars.Quiet or pcall)(EditMacro,index,key,icon,body)
+        elseif scope=="missing" then
+            ok=(Bars.Quiet or pcall)(CreateMacro,key,icon,body,true)
         end
+    end
+    local second, verified = Bars.MacroLookup(key,true)
+    if not ok or verified ~= "character" or not second or (preserve and second ~= index) or macroBody(second)~=body then
         return nil,tr("Makro prüfen: freier Platz oder manuelle Änderung.","Check macro space or external edits.")
     end
+    if plan.runner then configure(key, plan.runner, record.resetMode, plan.friendlyOnly)
+    elseif runners[key] then configure(key, Compiler.RunnerPlan({}, {}), nil) end
     local runner = runners[key]
     if runner then
         runner.rotationBody = body:find(sequenceButtonName(key), 1, true) and body or nil
@@ -591,19 +631,49 @@ local function applySequence(record, body, options)
     return body
 end
 
-local function sync(record, body, options)
-    local ok,body,problem=pcall(applySequence,record,body,options)
-    if ok and body then record.body=body; record.macroFormat=Compiler.MACRO_FORMAT end
+local function sync(record, body, options, preserve)
+    local ok,body,problem=pcall(applySequence,record,body,options,preserve)
+    if ok and body and not preserve then record.body=body; record.macroFormat=Compiler.MACRO_FORMAT end
     if not ok then return tostring(body) end
     return problem
 end
 
-local function restoreSequences()
+-- At a login the client can tell the macros later than this first look. again only takes up what was missing then.
+local restored, unrestored = {}, false
+local function restoreSequences(again)
     if InCombatLockdown() then return end
-    for _,record in ipairs(records()) do
-        local problem=sync(record)
-        if problem then print(NRF.RotationBrand.name.." ("..record.label.."): "..problem) end
+    local list, data = records()
+    local personal = Store.PersonalKeys(list, data)
+    local seen = {}
+    if not again then restored = {} end
+    unrestored = false
+    for _,record in ipairs(list) do
+        if Compiler.IsAddonMacro(record.key) then seen[record.key] = (seen[record.key] or 0) + 1 end
     end
+    for _,record in ipairs(list) do
+        local linked = record.preset and not record.presetCustom
+        if seen[record.key] == 1 and not restored[record.key] and Bars.Text(record.body) and not Store.TalentChangePending()
+            and (not linked or (not personal[record.key] and not NRF.char.rotationPresetsOff)) then
+            if not sync(record, nil, nil, true) then restored[record.key] = true else unrestored = true end
+        end
+    end
+    if again then return end
+    for key,runner in pairs(runners) do
+        if not restored[key] then
+            runner.rotationBody,runner.usesBlocks=nil,false
+            runner:SetAttribute("type",nil)
+            runner:SetAttribute("count",0)
+        end
+    end
+end
+local retrying
+local function retryRestore()
+    if retrying or not unrestored or not C_Timer then return end
+    retrying = true
+    C_Timer.After(.5, function()
+        retrying = nil
+        if unrestored then restoreSequences(true) end
+    end)
 end
 
 local function save()
@@ -614,19 +684,55 @@ local function save()
         return
     end
     local old = records()[editing]
+    if templateDraft then
+        local current = NRF.RotationDrafts()
+        local want = current and current[templateDraft.kind]
+        if currentSpec() ~= Store.SpecKey() or not want or want.presetSig ~= templateDraft.presetSig then
+            return hint:SetText(tr("Zauberbuch geändert. Vorlage neu öffnen.", "Spellbook changed. Reopen the template."))
+        end
+    end
+    local source = old or templateDraft
     local counter = serial()
     local key = old and old.key
     if not key then
-        repeat
+        -- Deleted launchers can still be reserved by another spec or the character's F/G receipt.
+        local _, data = records()
+        if not Bars.Table(data) or not Bars.Table(data.specs) or not Bars.Number(counter)
+            or counter < 0 or counter % 1 ~= 0 or (NRF.char.presetKeys ~= nil and not Bars.Table(NRF.char.presetKeys)) then
+            return hint:SetText(tr("Makronamen unklar.", "Cannot verify macro names."))
+        end
+        local used = {}
+        for _,list in pairs(data.specs) do
+            if not Bars.Table(list) then return hint:SetText(tr("Folgen prüfen.", "Check sequences.")) end
+            for _,entry in pairs(list) do
+                if not Bars.Table(entry) or not Bars.Text(entry.key) then return hint:SetText(tr("Folgen prüfen.", "Check sequences.")) end
+                used[entry.key:lower()] = true
+            end
+        end
+        for _,name in pairs(NRF.char.presetKeys or {}) do
+            if not Bars.Text(name) then return hint:SetText(tr("Folgen prüfen.", "Check sequences.")) end
+            used[name:lower()] = true
+        end
+        for i=1,512 do
             counter = counter + 1
-            key = NRF.RotationBrand.keyPrefix .. counter
-            local _, scope = Bars.MacroLookup(key)
-            if scope == "api" or not scope then return hint:SetText("Macro API?") end
-        until scope == "missing"
+            local name = NRF.RotationBrand.keyPrefix .. counter
+            if #name > 16 then break end
+            local _, scope = Bars.MacroLookup(name,true)
+            if scope == "api" or not scope then break end
+            if scope == "missing" and not used[name:lower()] and not _G[sequenceButtonName(name)] then
+                key = name
+                break
+            end
+        end
+        if not key then return hint:SetText(tr("Kein freier Makroname.", "No safe macro name available.")) end
     end
-    local options = Compiler.MouseoverOptions(draft, nil, game)
+    local kind = templateDraft and templateDraft.kind or old and old.templateKind
+    local options = Compiler.MouseoverOptions(draft, kind == "heal", game)
     local record = {label=label,steps=draft,key=key,resetMode=resetMode,body=old and old.body,
-        fallback=old and old.fallback,priority=old and old.priority,attack=old and old.attack,
+        fallback=old and old.fallback,priority=source and source.priority,attack=source and source.attack,
+        templateKind=kind,noAutoShot=source and source.noAutoShot,
+        formRoute=source and source.formRoute,requiredForm=source and source.requiredForm,
+        enterForm=source and source.enterForm,
         combatPriority=old and old.combatPriority}
     local body, problem = Compiler.Launcher(record, options, game)
     if not body then
@@ -635,9 +741,13 @@ local function save()
     end
     -- An edited default keeps its slot (no duplicate) but stops following the template.
     if old and old.preset then record.preset,record.presetCustom=old.preset,true end
-    records()[editing or (#records()+1)]=record
-    setSerial(counter)
     problem=sync(record,body,options)
+    if problem then hint:SetText(problem); return end
+    if not Store.Save(old,record) then return end
+    if not old and templateDraft and record.formRoute and NRF.TrackFormRotation then
+        NRF.TrackFormRotation(record, templateDraft)
+    end
+    setSerial(counter)
     draft,editing,leftPage=nil,nil,0
     draw()
     hint:SetText(tr("Gespeichert: ","Saved: ")..label..(problem and (" — "..problem) or ""))
@@ -658,15 +768,16 @@ local function requestDelete()
                 hint:SetText(tr("Makro konnte nicht geprüft werden.", "Could not verify the macro."))
                 return
             end
-            if index and scope=="character" and select(3,GetMacroInfo(index))==target.body then
-                local ok = pcall(DeleteMacro,index)
+            if index and scope=="character" and Compiler.IsAddonMacro(target.key) and Bars.Text(target.body)
+                and macroBody(index)==normalizedMacroBody(target.body) then
+                local ok = (Bars.Quiet or pcall)(DeleteMacro,index)
                 if not ok or Bars.MacroLookup(target.key) then
                     hint:SetText(tr("Makro konnte nicht gelöscht werden.", "Could not delete the macro."))
                     return
                 end
             end
             configure(target.key, Compiler.RunnerPlan({}, {}), nil)
-            table.remove(records(),editing)
+            if not Store.Remove(target) then return end
             editing,draft,leftPage=nil,nil,0
             draw()
         end,
@@ -683,6 +794,8 @@ local Menu = Project.AuroraMenu(NRF.Style)
 -- BuddyRotation may ask for it on Retail with NRF.nativeSkin.
 local NATIVE = Project.client == "Forever" or NRF.nativeSkin == true
 if NATIVE then Menu = Project.NativeMenu(NRF.Style) end
+-- The Forever look (zentrale #42) draws its own title, arrows and rows instead of Blizzard's.
+local BLIZZARD = NATIVE and not Menu.look
 -- build() is at the upvalue limit, so the window title travels with the menu table.
 Menu.rotationTitle = NRF.RotationBrand.title
 local C = Menu.Color
@@ -842,7 +955,7 @@ local function listRow(pool, parent, index)
     row.stripe:SetColorTexture(C.inset[1], C.inset[2], C.inset[3], index % 2 == 0 and .9 or .35)
     local hover = row:CreateTexture(nil, "HIGHLIGHT")
     hover:SetAllPoints()
-    if NATIVE then
+    if BLIZZARD then
         hover:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
         hover:SetBlendMode("ADD")
     else
@@ -867,14 +980,14 @@ local function iconButton(parent, texture, tip, glyph)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(22, 22)
     -- Aurora: drawn chevron or cross. Tinted Blizzard textures turn into grey smudges.
-    if not NATIVE and Menu.Glyph and Menu.Glyph(b, glyph) then
+    if not BLIZZARD and Menu.Glyph and Menu.Glyph(b, glyph) then
         tooltip(b, tip)
         return b
     end
     b:SetNormalTexture(texture)
     b:SetHighlightTexture(texture, "ADD")
     local normal, highlight = b:GetNormalTexture(), b:GetHighlightTexture()
-    if not NATIVE then
+    if not BLIZZARD then
         normal:SetDesaturated(true)
         normal:SetVertexColor(.74, .88, .83, 1)
         highlight:SetDesaturated(true)
@@ -916,7 +1029,7 @@ local function stepRow(index)
     row.icon:SetSize(22, 22)
     row.icon:SetPoint("LEFT", 24, 0)
     row.icon:SetTexCoord(.08, .92, .08, .92)
-    row.label = text(row, "body")
+    row.label = text(row, Menu.look and "small" or "body") -- two lines of the look's face need the smaller size
     row.label:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
     row.label:SetWidth(112)
     row.label:SetWordWrap(true)
@@ -1120,7 +1233,8 @@ local function drawPreview()
             row.label:SetText(spell.name)
             row.label:SetTextColor(unpack(C.disabled))
             row.label:SetPoint("RIGHT", row.detail, "LEFT", -6, 0)
-            row.detail:SetText(tr("ab Stufe ", "level ") .. spell.level)
+            row.detail:SetText(spell.trainer and tr("noch nicht gelernt", "not learned yet")
+                or tr("ab Stufe ", "level ") .. spell.level)
             row.detail:SetTextColor(unpack(C.disabled))
             row:EnableMouse(false)
             row:Show()
@@ -1139,7 +1253,7 @@ local function replaceStep(i, changes)
 end
 
 local function drawSteps()
-    local record = editing and records()[editing]
+    local record = editing and records()[editing] or templateDraft
     local priority = record and priorityNames(record.priority) or {}
     if #priority > 0 then
         local title = record.combatPriority and tr("Priorität im Kampf", "Priority in combat") or tr("Priorität", "Priority")
@@ -1306,29 +1420,41 @@ draw = function()
     drawPreview()
 end
 
-local function build()
-    panel = CreateFrame("Frame", nil, UIParent)
-    panel:SetSize(WIDTH, height)
-    panel:SetClampedToScreen(true)
-    panel:EnableMouse(true)
-    Menu.Window(panel, HEADER)
-    title = Menu.Text(panel, "title")
-    title:SetPoint("TOPLEFT", PAD, -12)
-    title:SetText(Menu.rotationTitle)
-    if NATIVE then
-        -- Centred in Blizzard's own title bar.
-        title:SetFontObject(GameFontNormal)
-        title:ClearAllPoints()
-        title:SetPoint("TOP", panel, "TOP", 0, -5)
+function Menu.AddNRFFormPresets(new)
+    if Project.client=="Forever" and Store.Class()=="DRUID" then
+        local anchor=new
+        for i,k in ipairs({"bear","caster"}) do
+            local kind=k
+            local b=Menu.Button(CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"))
+            b:SetSize(105,30)
+            b:SetPoint("LEFT",anchor,"RIGHT",6,0)
+            b:SetText(i==1 and tr("Bärvorlage","Bear preset") or tr("Zaubervorlage","Caster preset"))
+            b:SetScript("OnClick",function()
+                local all=NRF.RotationDrafts()
+                local want=all and all[kind]
+                if not want then
+                    print(tr("Für diesen Druiden ist die frühe Gestaltvorlage nicht verfügbar.",
+                        "The early form preset is unavailable for this druid."))
+                    return
+                end
+                for index,record in ipairs(records()) do
+                    if record.templateKind==kind and record.formRoute==kind then
+                        searchBox:SetText("")
+                        return start(index)
+                    end
+                end
+                want.kind=kind
+                searchBox:SetText("")
+                start(nil,want)
+            end)
+            visible.list[#visible.list+1]=b
+            anchor=b
+        end
     end
-    subtitle = text(panel, "small", C.muted)
-    subtitle:SetPoint("TOPLEFT", PAD, -34)
-    local close = Menu.Close(CreateFrame("Button", nil, panel, "UIPanelCloseButton"))
-    close:SetPoint("TOPRIGHT", NATIVE and 2 or -3, NATIVE and 1 or -3)
-    close:SetScript("OnClick", function() panel:Hide() end)
-    panel.closeButton = close
-    visible = {list = {}, edit = {}}
+end
 
+-- Parts of build(): Lua 5.1 allows 60 outer variables per function.
+function Menu.AddNRFSequenceList()
     -- List mode
     insets.sequence = inset(PAD, HEADER + 34, WIDTH - 2 * PAD)
     scroll(insets.sequence, function(v) leftPage = v end, function() return leftPage end,
@@ -1347,6 +1473,52 @@ local function build()
     for _, region in ipairs({insets.sequence, listHeading, sequenceCount, new}) do
         visible.list[#visible.list + 1] = region
     end
+    Menu.AddNRFFormPresets(new)
+end
+
+function Menu.AddNRFFooter()
+    footer.delete = Menu.Button(CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
+    footer.delete:SetSize(120, 30)
+    footer.delete:SetPoint("BOTTOMLEFT", PAD, 18)
+    footer.delete:SetText(tr("Löschen", "Delete"))
+    footer.delete:SetScript("OnClick", requestDelete)
+    footer.back = Menu.Button(CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
+    footer.back:SetSize(120, 30)
+    footer.back:SetPoint("BOTTOMLEFT", RIGHT_X, 18)
+    footer.back:SetText(tr("Zurück", "Back"))
+    footer.back:SetScript("OnClick", function() draft = nil leftPage = 0 draw() end)
+    footer.save = Menu.Button(CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
+    footer.save:SetSize(RIGHT_W - 128, 30)
+    footer.save:SetPoint("BOTTOMRIGHT", -PAD, 18)
+    footer.save:SetText(tr("Speichern", "Save"))
+    footer.save:SetScript("OnClick", save)
+end
+
+local function build()
+    panel = CreateFrame("Frame", nil, UIParent)
+    panel:SetSize(WIDTH, height)
+    panel:SetClampedToScreen(true)
+    panel:EnableMouse(true)
+    Menu.Window(panel, HEADER)
+    title = Menu.Text(panel, "title")
+    title:SetPoint("TOPLEFT", PAD, -12)
+    title:SetText(Menu.rotationTitle)
+    if Menu.look then title:SetPoint("TOPLEFT", PAD, -7) end
+    if BLIZZARD then
+        -- Centred in Blizzard's own title bar.
+        title:SetFontObject(GameFontNormal)
+        title:ClearAllPoints()
+        title:SetPoint("TOP", panel, "TOP", 0, -5)
+    end
+    subtitle = text(panel, "small", C.muted)
+    subtitle:SetPoint("TOPLEFT", PAD, -34)
+    local close = Menu.Close(CreateFrame("Button", nil, panel, "UIPanelCloseButton"))
+    close:SetPoint("TOPRIGHT", BLIZZARD and 2 or -3, BLIZZARD and 1 or -3)
+    close:SetScript("OnClick", function() panel:Hide() end)
+    panel.closeButton = close
+    visible = {list = {}, edit = {}}
+
+    Menu.AddNRFSequenceList()
 
     -- Edit mode, left column: searchable spell list
     spellHeading = text(panel, "heading")
@@ -1455,21 +1627,7 @@ local function build()
     stepCount:SetJustifyH("RIGHT")
     stepCount:SetPoint("BOTTOMRIGHT", insets.step, "TOPRIGHT", -2, 4)
 
-    footer.delete = Menu.Button(CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
-    footer.delete:SetSize(120, 30)
-    footer.delete:SetPoint("BOTTOMLEFT", PAD, 18)
-    footer.delete:SetText(tr("Löschen", "Delete"))
-    footer.delete:SetScript("OnClick", requestDelete)
-    footer.back = Menu.Button(CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
-    footer.back:SetSize(120, 30)
-    footer.back:SetPoint("BOTTOMLEFT", RIGHT_X, 18)
-    footer.back:SetText(tr("Zurück", "Back"))
-    footer.back:SetScript("OnClick", function() draft = nil leftPage = 0 draw() end)
-    footer.save = Menu.Button(CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
-    footer.save:SetSize(RIGHT_W - 128, 30)
-    footer.save:SetPoint("BOTTOMRIGHT", -PAD, 18)
-    footer.save:SetText(tr("Speichern", "Save"))
-    footer.save:SetScript("OnClick", save)
+    Menu.AddNRFFooter()
     for _, region in ipairs({spellHeading, spellCount, searchBox, insets.spell, nameLabel, nameBox, resetLabel,
         insets.step, stepHeading, stepCount, priorityText, footer.back, footer.save,
         insets.preview, previewHeading, previewCount, insets.extra, extraHeading, buildDragIcon()}) do
@@ -1631,10 +1789,236 @@ function NRF.InitializeRotation()
     migrateLegacy(false)
     watchBlockKeys()
     restoreSequences()
-    -- Bundled defaults per class and spec (the presets module).
+    -- Only the editor may save a draft. Do not hand login or spell events a macro writer.
+    local function createMissingRelease(record,kind)
+        if InCombatLockdown() or Store.TalentChangePending() or currentSpec() ~= Store.SpecKey()
+            or select(2, Bars.MacroLookup(record.key,true)) ~= "missing" then return false end
+        local options = Compiler.MouseoverOptions(record.steps, kind == "heal", game)
+        local body = Compiler.Launcher(record, options, game)
+        if not body then return false end
+        return not sync(record,body,options,false) and type(record.body) == "string"
+    end
+
+    function NRF.ReadDPSSequences()
+        if InCombatLockdown() or Store.TalentChangePending() or currentSpec()~=Store.SpecKey() then return end
+        local list,data=records()
+        if not Bars.Table(list) or not Bars.Table(data) or not Bars.Table(data.specs) then return end
+        local used={}
+        for _,group in pairs(data.specs) do
+            if not Bars.Table(group) then return end
+            for _,rec in ipairs(group) do
+                if not Bars.Table(rec) or not Bars.Text(rec.key) then return end
+                used[rec.key:lower()]=true
+            end
+        end
+        for _,key in pairs(NRF.char.presetKeys or {}) do
+            if not Bars.Text(key) then return end
+            used[key:lower()]=true
+        end
+        return list,used,serial()
+    end
+    local function prepareDPSMacro(record, existing)
+        local plan=Compiler.Compile(record,{game=game})
+        local body=plan and plan.body
+        if not Bars.Text(body) or (existing and Bars.RouteBody(existing)~=Bars.RouteBody(body)) then return end
+        local book=NRF.MacroTools.Library()
+        if not book or not NRF.MacroTools.Ready(book) or NRF.MacroTools.CharacterTab() then return end
+        local icon=body:sub(1,#tooltipLine)==tooltipLine and questionIcon or record.steps[1].icon or questionIcon
+        local after=NRF.MacroTools.Create(book,{name=record.key,body=body,icon=icon})
+        if not after then return end
+        record.body,record.macroFormat=body,Compiler.MACRO_FORMAT
+        return (not sync(record,nil,nil,true))
+    end
+    local refreshOwnedRelease
+    function NRF.PrepareDPSSequence(offer)
+        local list,used,counter=NRF.ReadDPSSequences()
+        if not list or NRF.char.rotationPresetsOff or Bars.Blocked() or not Bars.CursorFree()
+            or not Bars.Text(offer.name) or not Compiler.IsAddonMacro(offer.name) then return end
+        local index,scope=Bars.MacroLookup(offer.name,true)
+        if offer.new then
+            local draft=NRF.RotationDrafts()
+            local kind=offer.role
+            if kind~="damage" and kind~="area" and kind~="heal" and kind~="bear" and kind~="caster" then return end
+            local want=draft and draft[kind]
+            if not want or index or scope~="missing" or used[offer.name:lower()]
+                or not Bars.Number(counter) or not Bars.Number(offer.serial) or offer.serial<=counter
+                or offer.name~=NRF.RotationBrand.keyPrefix..offer.serial then return end
+            local record=Store.Clone(want)
+            record.key,record.templateKind,record.preset=offer.name,kind,nil
+            if not NRF.MacroTools.Equal(record,offer.record) or not prepareDPSMacro(record) then return end
+            Store.Append(record)
+            if record.formRoute and NRF.TrackFormRotation then NRF.TrackFormRotation(record,want)
+            elseif Bars.keypadRun and NRF.TrackRotation then NRF.TrackRotation(record,want) end
+            setSerial(offer.serial)
+            return true
+        end
+        local record
+        for _,rec in ipairs(list) do
+            if rec.key==offer.name then
+                if record then return end
+                record=rec
+            end
+        end
+        local own
+        if record and offer.own then
+            local draft=NRF.RotationDrafts()
+            own=NRF.OwnRotation(record,offer.role,draft and draft[offer.role],index~=nil)
+        end
+        if not record or not NRF.MacroTools.Equal(own or record,offer.record) or not Bars.Text(record.body) then return end
+        local _,_,body
+        if index then _,_,body=Bars.Call(GetMacroInfo,index) end
+        if index and scope=="character" and Bars.RouteBody(body)==Bars.RouteBody(record.body) then
+            if own and refreshOwnedRelease(record,own,offer.role,false) then return true end
+            return not sync(record,nil,nil,true)
+        end
+        -- "removed" is a rotation deleted in the cleanup. This offer was previewed and confirmed.
+        if (scope~="missing" and scope~="removed") or not offer.create then return end
+        if own then
+            if not Store.FollowReady(record) or not prepareDPSMacro(own) or not Store.PutFollow(record,own) then return end
+            if NRF.MacroTools.Unhold then NRF.MacroTools.Unhold(record.key,record.body) end
+            return true
+        end
+        local options=Compiler.MouseoverOptions(record.steps,offer.role=="heal",game)
+        local wanted=Compiler.Launcher(record,options,game)
+        if wanted~=Bars.RouteBody(record.body) then return end
+        local clone=Store.Clone(record)
+        local prepared=prepareDPSMacro(clone,record.body)
+        if prepared and NRF.MacroTools.Unhold then NRF.MacroTools.Unhold(record.key,record.body) end
+        return prepared
+    end
+
+    local function followMacro(record,role,shared)
+        if InCombatLockdown() or Store.TalentChangePending() or currentSpec()~=Store.SpecKey()
+            or not Bars.Table(record) or not Compiler.IsAddonMacro(record.key) or record.presetCustom
+            or not Store.FollowReady(record) or not Bars.Text(record.body) then return end
+        local char,tools=NRF.char,NRF.MacroTools
+        local formRole=(role=="bear" or role=="caster") and record.formRoute==role
+        if (role=="bear" or role=="caster") and (not formRole or shared or Bars.Blocked()) then return end
+        if tools and tools.busy~=nil then return end
+        local index,scope=Bars.MacroLookup(record.key,true)
+        if not index or scope~="character" or macroBody(index)~=normalizedMacroBody(record.body) then return end
+        local name,icon,text=Bars.Call(GetMacroInfo,index)
+        if name~=record.key or not Bars.Text(text) or not Bars.Public(icon) or icon==nil then return end
+        local assigned=char.presetKeys
+        if assigned~=nil then
+            if not Bars.Table(assigned) then return end
+            for kind,key in pairs(assigned) do
+                if not Bars.Text(key) or (key:lower()==record.key:lower() and kind~=role) then return end
+            end
+        end
+        local starters=char.tartarusLaunchers
+        if starters~=nil then
+            if not Bars.Table(starters) then return end
+            for _,receipt in pairs(starters) do
+                if not Bars.Table(receipt) then return end
+                local own=receipt.record
+                if receipt.key==record.key or receipt.name==record.key or (Bars.Table(own) and own.key==record.key) then return end
+            end
+        end
+        local byKey=Bars.state
+        local slots={}
+        if byKey then
+            for slot,action in pairs(byKey.managed or {}) do
+                if Bars.Table(action) and action.kind=="macro" and (action.id==index or action.name==name) then
+                    local roleMatches=action.preset==role
+                        -- F or G as the bar assistant placed it, still with exactly this sequence.
+                        or (role=="damage" or role=="area" or role=="heal") and action.dpsRole==role and action.dpsBody==Bars.RouteBody(record.body)
+                    if formRole then
+                        roleMatches=action.dpsRole==role and action.key==(role=="bear" and "F" or "G")
+                            and action.dpsBody==Bars.RouteBody(record.body)
+                            and byKey.profile=="tartarus" and Bars.Tartarus.Resolve(action.key)==slot
+                    end
+                    if not tools or byKey.protected[slot] or action.id~=index or action.name~=name or not roleMatches
+                        or not Bars.Same(Bars.Read(slot,index),action) or not Bars.VerifiedMacro(action,true) then return end
+                    slots[slot]=action
+                end
+            end
+            local links=byKey.tartarus and byKey.tartarus.links
+            for _,key in ipairs({"F","G"}) do
+                local link=links and links[key]
+                if Bars.Table(link) and byKey.protected[link.slot] then
+                    local action=Bars.Read(link.slot,index)
+                    if not action or (action.kind=="macro" and action.id==index) then return end
+                end
+            end
+        end
+        return index,name,icon,text,slots
+    end
+    function refreshOwnedRelease(previous,record,kind,shared)
+        local index,name,icon,text,slots=followMacro(previous,kind,shared)
+        if not index then return false,"ownership" end
+        local options=Compiler.MouseoverOptions(record.steps,kind=="heal",game)
+        local body=Compiler.Launcher(record,options,game)
+        local plan=body and Compiler.Compile(record,{game=game,body=body,mouseover=options})
+        if not plan then return false,"compile" end
+        if not Bars.Text(body) or #body>255 then return false,"compile" end
+        local changed=body~=normalizedMacroBody(text)
+        if changed and (shared or type(EditMacro)~="function") then return false,"shared" end
+        local tools=NRF.MacroTools
+        if tools and tools.busy~=nil then return false,"busy" end
+        local receipts={}
+        if changed and (kind=="bear" or kind=="caster" or kind=="damage" or kind=="area" or kind=="heal") and next(slots) then
+            local layout=Bars.Layout()
+            local undo=layout and layout.undo
+            if undo~=nil and not Bars.Table(undo) then return false,"ownership" end
+            local previousBody=Bars.RouteBody(previous.body)
+            for slot,action in pairs(slots) do
+                if action.dpsRole then receipts[#receipts+1]=action end
+                for _,move in ipairs(action.dpsRole and undo or {}) do
+                    if not Bars.Table(move) then return false,"ownership" end
+                    local before=move.before
+                    if move.applied and move.slot==slot and Bars.Table(before) and before.id==action.id
+                        and before.name==name and before.key==action.key and before.dpsRole==kind
+                        and before.dpsBody==previousBody then receipts[#receipts+1]=before end
+                end
+            end
+        end
+        if tools then tools.busy=slots end
+        local function verified(expected,exact)
+            if Bars.MacroLookup(name,true)~=index then return false end
+            local actual,actualIcon,actualBody=Bars.Call(GetMacroInfo,index)
+            -- The reported icon follows the shown spell and may change with the text. The text and place decide.
+            return actual==name and Bars.Public(actualIcon) and actualIcon~=nil and Bars.Text(actualBody)
+                and (exact and actualBody==expected or (not exact and normalizedMacroBody(actualBody)==expected))
+        end
+        local function transaction()
+            if InCombatLockdown() or Store.TalentChangePending() or currentSpec()~=Store.SpecKey() or not verified(text,true) then
+                return false,"changed"
+            end
+            if changed then
+                local ok=(Bars.Quiet or pcall)(EditMacro,index,nil,nil,body)
+                if not ok or not verified(body,false) then return false,"write" end
+            end
+            record.body,record.macroFormat=body,Compiler.MACRO_FORMAT
+            if sync(record,body,options,true) or not verified(body,false) then return false,"runner" end
+            if not Store.PutFollow(previous,record) then return false,"store" end
+            for _,receipt in ipairs(receipts) do receipt.dpsBody=Bars.RouteBody(body) end
+            return true
+        end
+        local ok,committed,cause=pcall(transaction)
+        if not ok or not committed then
+            -- Only revert our exact known new bytes; never revert someone else's macro.
+            if changed and verified(body,false) and not InCombatLockdown() then (Bars.Quiet or pcall)(EditMacro,index,nil,nil,text) end
+            if verified(text,true) then
+                local previousOptions=Compiler.MouseoverOptions(previous.steps,kind=="heal",game)
+                local safe, failure=pcall(sync,previous,normalizedMacroBody(text),previousOptions,true)
+                if not safe or failure then cause="rollback" end
+            else cause="rollback" end
+        end
+        if tools and tools.busy==slots then tools.busy=nil end
+        return ok and committed==true,cause
+    end
     if NRF.StartRotationPresets then
-        NRF.StartRotationPresets({records=records, sync=sync, serial=serial, setSerial=setSerial,
-            ready=function() return Store.Migrated() == true end})
+        NRF.StartRotationPresets({records=records,serial=serial,setSerial=setSerial,
+            ready=function() return Store.Migrated() == true end,
+            sameSpec=function() return currentSpec() == Store.SpecKey() end,
+            runnerExists=function(key) return _G[sequenceButtonName(key)] ~= nil end,
+            createRelease=createMissingRelease, refreshRelease=refreshOwnedRelease, followMacro=followMacro,
+            managedForm=function(record,role)
+                local _,_,_,_,slots=followMacro(record,role,false)
+                return slots and next(slots)~=nil
+            end,
+            baseRecords=Store.BaseRecords, append=Store.Append, putFollow=Store.PutFollow})
     end
     attachBooks()
     if hooksecurefunc and ShowUIPanel then
@@ -1651,13 +2035,35 @@ function NRF.InitializeRotation()
     for index, alias in ipairs(NRF.RotationBrand.aliases) do _G["SLASH_"..NRF.RotationBrand.slash..index]=alias end
     SlashCmdList[NRF.RotationBrand.slash]=function(input)
         local command=type(input)=="string" and input:lower():match("^%s*(%S+)")
+        local kind
         if (command=="vorlage" or command=="defaults") and NRF.ImportRotationPresets then
-            return NRF.ImportRotationPresets(input:lower():match("^%s*%S+%s+(%S+)"))
+            local option=input:lower():match("^%s*%S+%s+(%S+)")
+            kind=({schaden="damage", damage="damage", heilung="heal", heal="heal", baer="bear", bear="bear", zauber="caster", caster="caster",
+                ["fläche"]="area", flaeche="area", area="area"})[option]
+            if not kind then return NRF.ImportRotationPresets(option) end
         end
         if InCombatLockdown() then return end
         local function openVisible()
             for book, tab in pairs(tabs) do
-                if book:IsShown() or tab:IsVisible() then toggle(book, true) return true end
+                if book:IsShown() or tab:IsVisible() then
+                    if InCombatLockdown() then return true end
+                    if kind and panel and panel:IsShown() and draft then
+                        hint:SetText(tr("Offenen Entwurf zuerst schließen.", "Close the current draft first."))
+                        return true
+                    end
+                    toggle(book, true)
+                    if kind and panel and panel:IsShown() then
+                        local wants = NRF.RotationDrafts()
+                        local want = wants and wants[kind]
+                        if want and currentSpec() == Store.SpecKey() then
+                            want.kind = kind
+                            start(nil, want)
+                        else
+                            hint:SetText(tr("Keine passende gelernte Folge.", "No matching learned sequence."))
+                        end
+                    end
+                    return true
+                end
             end
         end
         local util=PlayerSpellsUtil
@@ -1704,7 +2110,7 @@ function NRF.InitializeRotation()
         draw()
     end
     local function scheduleEditorRefresh()
-        if editorPending or not C_Timer then return end
+        if editorPending or not C_Timer or not (panel and panel:IsShown() and draft) then return end
         editorPending = true
         -- The default sequences update two seconds after these events.
         C_Timer.After(2.5, refreshEditor)
@@ -1715,6 +2121,7 @@ function NRF.InitializeRotation()
     for event in pairs(editorEvents) do pcall(events.RegisterEvent, events, event) end
     -- Switching specialization switches to that spec's shared list.
     local function checkSpec(final)
+        if Store.TalentChangePending() then return end
         local key=currentSpec()
         local changed=key~=Store.SpecKey()
         if changed then Store.SetSpecKey(key) end
@@ -1727,9 +2134,10 @@ function NRF.InitializeRotation()
         if panel and panel:IsShown() and not InCombatLockdown() then draw() end
         if NRF.RefreshRotationPresets then NRF.RefreshRotationPresets() end
     end
-    if C_Timer then C_Timer.After(8, function() checkSpec(true) end) end
+    if C_Timer then C_Timer.After(8, function() checkSpec(true) retryRestore() end) end
     for _, event in ipairs({
-        "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE",
+        "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "ACTIVE_COMBAT_CONFIG_CHANGED",
+        "TRAIT_TREE_CURRENCY_INFO_UPDATED", "PLAYER_TALENT_UPDATE",
     }) do
         pcall(events.RegisterEvent, events, event)
     end
@@ -1743,10 +2151,13 @@ function NRF.InitializeRotation()
     events:RegisterEvent("ADDON_LOADED")
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
     events:RegisterEvent("PLAYER_REGEN_DISABLED")
-    events:SetScript("OnEvent",function(_,event)
+    events:SetScript("OnEvent",function(_,event,unit)
+        if event == "PLAYER_SPECIALIZATION_CHANGED" and (not Bars.Public(unit) or (unit and unit ~= "player")) then return end
         if editorEvents[event] then scheduleEditorRefresh() end
+        if event=="UPDATE_MACROS" or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" then retryRestore() end
         if event=="PLAYER_SPECIALIZATION_CHANGED" or event=="ACTIVE_TALENT_GROUP_CHANGED"
-            or event=="PLAYER_TALENT_UPDATE" or event=="PLAYER_ENTERING_WORLD" then
+            or event=="ACTIVE_COMBAT_CONFIG_CHANGED" or event=="TRAIT_CONFIG_UPDATED" or event=="TRAIT_TREE_CURRENCY_INFO_UPDATED"
+            or event=="PLAYER_TALENT_UPDATE" or event=="CHARACTER_POINTS_CHANGED" or event=="PLAYER_ENTERING_WORLD" then
             checkSpec(event=="PLAYER_ENTERING_WORLD")
         end
         if event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" then queueIconRefresh() end

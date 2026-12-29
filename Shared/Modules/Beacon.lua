@@ -29,6 +29,11 @@ local FLOW = {
     rimBright = {146/255, 224/255, 195/255, 1}, night = {13/255, 23/255, 26/255, .97},
     ink = {250/255, 246/255, 233/255, 1}, muted = {192/255, 203/255, 200/255, 1},
 }
+-- The Forever look (zentrale #42): the linen and gold of the HUD on its dark ground. Nil on Retail and in "bisher".
+local LOOK = forever and Project.ForeverLook and {
+    mint = {.914, .784, .510, 1}, frost = {1, .976, .929, 1}, ember = {.80, .52, .27, 1}, amber = {1, .855, .545, 1},
+    rimBright = {.914, .784, .510, 1}, night = {.055, .059, .047, .97}, ink = {1, .976, .929, 1}, muted = {.886, .843, .745, 1},
+}
 local PULSE_TIME, TEXT_INTERVAL, FOCUS_RADIUS = 2.2, .1, 160
 local STATE = Enum and Enum.NavigationState or {}
 local INVALID, OCCLUDED, IN_RANGE, DISABLED =
@@ -88,7 +93,26 @@ end
 -- default). With the bridge on, NoRushFlow does that hand-over itself: every new Zygor step sets the
 -- Blizzard map pin and tracks it, so the beacon follows the guide. The same point is never set
 -- twice, so a quest the player tracks by hand stays tracked until Zygor moves to its next step.
+-- Only a pin NoRushFlow set itself is ever replaced or removed (zentrale #72). A pin of the player or of
+-- another guide stays, at the same coordinates as well: every call from outside ends our ownership.
 local zygor = {hooked = false}
+local character = config and config.character
+-- The game keeps the pin over a reload, so the character remembers that it is ours.
+local function own(pin)
+    zygor.pin = pin
+    if character then character.beaconPin = pin end
+end
+do
+    local pin = character and character.beaconPin
+    if type(pin) == "table" and type(pin[1]) == "number" and type(pin[2]) == "number" and type(pin[3]) == "number" then
+        zygor.pin = pin
+    end
+    for _, name in ipairs({"SetUserWaypoint", "ClearUserWaypoint"}) do
+        if type(C_Map) == "table" and type(C_Map[name]) == "function" then
+            hooksecurefunc(C_Map, name, function() own(nil) end)
+        end
+    end
+end
 
 -- false means there is no pin. nil means its state is unknown, so do not replace or clear it.
 local function userPoint()
@@ -119,7 +143,6 @@ local function samePoint(map, x, y)
 end
 
 local function mayPlacePin()
-    if not forever then return true end
     local map, x, y = userPoint()
     local pin = zygor.pin
     return map == false or (pin and matches(pin[1], pin[2], pin[3], map, x, y))
@@ -134,8 +157,14 @@ local function coordinates(waypoint)
     end
 end
 
+-- Another guide was chosen: its waypoint must not compete with Zygor's (GuideChoice.lua).
+local function chosen()
+    local choice = Project.GuideChoice
+    return not choice or choice.UsesZygor()
+end
+
 function Beacon.ZygorStep(waypoint)
-    if not (settings().enabled and db.zygor) then return end
+    if not (settings().enabled and db.zygor and chosen()) then return end
     local map, x, y = coordinates(waypoint)
     if not map then return end
     local key = map .. ":" .. x .. ":" .. y
@@ -153,12 +182,13 @@ function Beacon.ZygorStep(waypoint)
     if not point then return end
     if not pcall(C_Map.SetUserWaypoint, point) or (forever and not samePoint(map, x, y)) then return end
     call(C_SuperTrack, "SetSuperTrackedUserWaypoint", true)
-    zygor.pin = {map, x, y}
+    own({map, x, y})
 end
 
 function Beacon.ZygorCleared()
     local pin = zygor.pin
-    zygor.key, zygor.title, zygor.pin, zygor.map = nil, nil, nil, nil
+    zygor.key, zygor.title, zygor.map = nil, nil, nil
+    own(nil)
     -- Only a pin NoRushFlow placed itself is removed; the player's own pins stay.
     if pin and samePoint(pin[1], pin[2], pin[3]) then call(C_Map, "ClearUserWaypoint") end
 end
@@ -186,26 +216,10 @@ local function currentWaypoint(pointer)
     if type(frame) == "table" then return frame.waypoint end
 end
 
-local function duplicateArrow()
-    if ui.enabled == false or ui.compactGuide == false then return false end
-    if not (db.zygor and zygor.map and zygor.hooked) then return false end
-    if not call(C_SuperTrack, "IsSuperTrackingUserWaypoint") then return false end
-    local pointer = type(ZGV) == "table" and ZGV.Pointer
-    local map, x, y = coordinates(visibleWaypoint(pointer))
-    return map and matches(map, x, y, zygor.map, zygor.x, zygor.y) and samePoint(map, x, y)
-end
-
 local function hookZygor()
     local pointer = type(ZGV) == "table" and ZGV.Pointer
     if zygor.hooked or type(pointer) ~= "table" or type(pointer.ShowArrow) ~= "function" then return end
     zygor.hooked = true
-    if forever and C_Map then
-        -- Even a manual replacement at the exact same coordinates ends our ownership.
-        local function releasePin() zygor.pin = nil end
-        for _, name in ipairs({"SetUserWaypoint", "ClearUserWaypoint"}) do
-            if type(C_Map[name]) == "function" then hooksecurefunc(C_Map, name, releasePin) end
-        end
-    end
     hooksecurefunc(pointer, "ShowArrow", function(_, waypoint)
         if public(waypoint) and waypoint then Beacon.ZygorStep(waypoint) end
     end)
@@ -215,6 +229,14 @@ local function hookZygor()
     -- The step that was already showing before the hook.
     local waypoint = currentWaypoint(pointer)
     if waypoint then Beacon.ZygorStep(waypoint) end
+end
+
+if Project.GuideChoice then
+    Project.GuideChoice.OnChange(function()
+        if not chosen() then Beacon.ZygorCleared()
+        elseif type(ZGV) == "table" and ZGV.Pointer then Beacon.ZygorStep(currentWaypoint(ZGV.Pointer)) end
+        Beacon.Refresh()
+    end)
 end
 
 -- Destination name: Zygor step, tracked quest or map pin.
@@ -260,7 +282,8 @@ function Beacon.ApplyTheme()
     if not root then return end
     local name = Beacon.ThemeName()
     local flow = forever and db.theme == "auto" and ui.enabled ~= false
-    local c = flow and FLOW or name == "forever" and FOREVER or Project.AuroraColors(name)
+    local c = flow and (LOOK or FLOW) or name == "forever" and FOREVER
+        or (name == "mondstahl" and Project.Mondstahl and Project.Mondstahl.Colors()) or Project.AuroraColors(name)
     local font = name == "forever" and (GameFontNormal and GameFontNormal:GetFont() or STANDARD_TEXT_FONT) or FONT
     local locale = GetLocale()
     if flow and ui.globalFont ~= false and locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" then
@@ -271,21 +294,28 @@ function Beacon.ApplyTheme()
         if (not ok or loaded == false) and entry[3] then entry[1]:SetFontObject(entry[3]) end
     end
     parts.colors = c
-    tint(parts.beam, c.mint, .55)
+    local steel = name == "mondstahl" and Project.client == "Retail"
+    tint(parts.beam, c.mint, steel and .32 or .55)
     tint(parts.beamCore, c.frost, .65)
-    tint(parts.glow, c.ember, .40)
-    tint(parts.halo, c.amber, .35)
+    if parts.beamShade then parts.beamShade:SetShown(c == LOOK) end
+    tint(parts.glow, c.ember, steel and 0 or .40)
+    tint(parts.halo, c.amber, steel and 0 or .35)
     tint(parts.ring, c.rimBright, 1)
     tint(parts.plate, c.night, .92)
     tint(parts.edge, c.mint, 1)
     tint(parts.core, c.amber, 1)
     tint(parts.chevron, c.amber, 1)
-    tint(parts.textPlate, c.night, .62)
+    tint(parts.textPlate, c.night, steel and .97 or .62)
     parts.distance:SetTextColor(c.ink[1], c.ink[2], c.ink[3], 1)
     parts.title:SetTextColor(c.muted[1], c.muted[2], c.muted[3], 1)
     -- The Aurora strip, the project's signature: mint fading through amber into ember.
-    gradient(parts.lineLeft, c.mint, c.amber)
-    gradient(parts.lineRight, c.amber, {c.ember[1], c.ember[2], c.ember[3], .4})
+    if steel then
+        gradient(parts.lineLeft, c.rim, c.rim)
+        gradient(parts.lineRight, c.rim, c.rim)
+    else
+        gradient(parts.lineLeft, c.mint, c.amber)
+        gradient(parts.lineRight, c.amber, {c.ember[1], c.ember[2], c.ember[3], .4})
+    end
     parts.muted = string.format("|cff%02x%02x%02x", math.floor(c.muted[1] * 255), math.floor(c.muted[2] * 255),
         math.floor(c.muted[3] * 255))
 end
@@ -301,6 +331,12 @@ local function build()
     parts = {}
 
     -- Column of light, rising from the diamond.
+    if LOOK then
+        -- Light adds nothing to a bright sky or snow: a soft dark column behind it keeps the beam visible there.
+        parts.beamShade = texture(root, "BeaconBeam.tga", "BACKGROUND", 0, 40, 240)
+        parts.beamShade:SetPoint("BOTTOM", root, "CENTER", 0, 2)
+        tint(parts.beamShade, LOOK.night, 1)
+    end
     parts.beam = texture(root, "BeaconBeam.tga", "BACKGROUND", 1, 30, 240, true)
     parts.beam:SetPoint("BOTTOM", root, "CENTER", 0, 2)
     parts.beamCore = texture(root, "BeaconBeam.tga", "BACKGROUND", 2, 10, 210, true)
@@ -358,7 +394,6 @@ end
 -- Update ----------------------------------------------------------------------------------------
 
 local nav, elapsedText, pulse, focus = nil, 0, 0, 0
-local duplicate
 local lastDistance, lastTime, speed = nil, nil, 0
 
 -- Screen offset of the navigation frame from the screen centre, in UIParent units.
@@ -386,6 +421,17 @@ local function adoptPin()
     call(C_SuperTrack, "SetSuperTrackedUserWaypoint", true)
 end
 Beacon.AdoptPin = adoptPin
+
+-- Forever: the beam has a fixed length on the screen, so close to the target it towers over the place it marks and
+-- slides down with it (zentrale #47). The client offers the screen point and the distance, no height. The beam
+-- therefore fades out on approach and leaves the diamond with the distance. An unknown distance keeps it.
+local BEAM_FULL, BEAM_GONE = 100, 40
+local function beamNear()
+    if not forever then return 1 end
+    local distance = call(C_Navigation, "GetDistance")
+    if not public(distance) or type(distance) ~= "number" then return 1 end
+    return math.max(0, math.min(1, (distance - BEAM_GONE) / (BEAM_FULL - BEAM_GONE)))
+end
 
 local function updateText(now)
     local distance = call(C_Navigation, "GetDistance")
@@ -419,13 +465,11 @@ local function onUpdate(_, delta)
         valid = call(C_Navigation, "HasValidScreenPosition") and true or false
     end
     if not valid then root:SetAlpha(0) return end
+    -- Zygor's arrow beside the guide card is no reason to hide the beacon: one names the direction, the other marks
+    -- the place in the world, from afar on both clients (zentrale #41).
     elapsedText = elapsedText + delta
     local refresh = elapsedText >= TEXT_INTERVAL
-    if refresh then
-        elapsedText = 0
-        duplicate = forever and duplicateArrow()
-    end
-    if duplicate then root:SetAlpha(0) return end
+    if refresh then elapsedText = 0 end
     local clamped = call(C_Navigation, "WasClampedToScreen") and true or false
     local arrived = state == IN_RANGE
     local occluded = state == OCCLUDED
@@ -435,9 +479,10 @@ local function onUpdate(_, delta)
     parts.ring:SetSize(18 + pulse * 46, 18 + pulse * 46)
     parts.ring:SetAlpha((1 - pulse) ^ 1.6 * .8)
     parts.halo:SetAlpha(.25 + wave * .25)
-    local beamAlpha = (clamped or arrived) and 0 or (occluded and .5 or 1)
+    local beamAlpha = (clamped or arrived) and 0 or (occluded and .5 or 1) * beamNear()
     parts.beam:SetAlpha(beamAlpha * (.45 + wave * .15))
     parts.beamCore:SetAlpha(beamAlpha * (.55 + wave * .2))
+    if parts.beamShade then parts.beamShade:SetAlpha(beamAlpha * .75) end
     parts.glow:SetAlpha(arrived and .2 or .4)
 
     local dx, dy = screenOffset()
@@ -497,7 +542,7 @@ function Beacon.Refresh()
     root:ClearAllPoints()
     root:SetPoint("CENTER", nav, "CENTER")
     lastDistance, lastTime, speed, elapsedText = nil, nil, 0, TEXT_INTERVAL
-    root:SetAlpha(forever and 0 or 1) -- first update resolves the current arrow before drawing
+    root:SetAlpha(forever and 0 or 1) -- the first update checks the screen position before drawing
     root:Show()
     root:SetScript("OnUpdate", onUpdate)
     blizzardPin(db.blizzard == true)
@@ -515,7 +560,11 @@ events:SetScript("OnEvent", function(_, event, name)
         if type(name) == "string" and name:find("^ZygorGuidesViewer") then hookZygor() end
         return
     end
-    if event == "PLAYER_LOGIN" then hookZygor() end
+    if event == "PLAYER_LOGIN" then
+        -- Our pin from before, while another character chose a different guide.
+        if not (settings().enabled and db.zygor and chosen()) then Beacon.ZygorCleared() end
+        hookZygor()
+    end
     if event == "USER_WAYPOINT_UPDATED" and settings().enabled then adoptPin() end
     if event == "SUPER_TRACKING_CHANGED" then lastDistance, speed = nil, 0 end
     Beacon.Refresh()
@@ -585,7 +634,8 @@ local function debug()
     show("SetUserWaypoint", set and "ok" or err, "pin now", call(C_Map, "HasUserWaypoint"))
     if set and (not forever or samePoint(map, x, y)) then
         call(C_SuperTrack, "SetSuperTrackedUserWaypoint", true)
-        zygor.pin, zygor.key = {map, x, y}, map .. ":" .. x .. ":" .. y
+        own({map, x, y})
+        zygor.key = map .. ":" .. x .. ":" .. y
         Beacon.Refresh()
     end
 end

@@ -131,7 +131,8 @@ local function scanTarget(token)
     return matchText(lines)
 end
 
-local function progressFor(unit,token)
+-- exact: only what the client's tooltip says about this very unit. No scan and no guess by the creature's name.
+local function progressFor(unit,token,exact)
     if C_TooltipInfo and C_TooltipInfo.GetUnit then
         local ok,data = pcall(C_TooltipInfo.GetUnit,token)
         if ok and not UI.Public(data) then return end
@@ -143,11 +144,17 @@ local function progressFor(unit,token)
         if data and not UI.Public(data.lines) then return end
         if data and type(data.lines) == "table" then
             local types = Enum and Enum.TooltipDataLineType or {}
-            local questID, sawComplete
+            local questID, sawComplete, stranger
             for _, line in ipairs(data.lines) do
                 if not UI.Public(line) or type(line) ~= "table" or not UI.Public(line.type) then return end
                 if types.QuestTitle and line.type == types.QuestTitle then
-                    questID = positive(line.questID)
+                    questID, stranger = positive(line.questID), nil
+                elseif line.type == (types.QuestPlayer or 18) then
+                    -- In a group the tooltip lists every member. Only the own count belongs here.
+                    local own = UnitName("player")
+                    if not UI.Public(line.leftText) or not UI.Public(own) then return end
+                    stranger = clean(line.leftText) ~= clean(own)
+                elseif stranger and line.type == (types.QuestObjective or 8) then -- Not the own count.
                 elseif line.type == (types.QuestObjective or 8) then
                     if not UI.Public(line.leftText) or not UI.Public(line.questID) or not UI.Public(line.objectiveIndex)
                         or not UI.Public(line.numFulfilled) or not UI.Public(line.numRequired) then return end
@@ -172,7 +179,7 @@ local function progressFor(unit,token)
                         return current .. " / " .. total, id, index
                     end
                 else
-                    questID = nil
+                    questID, stranger = nil, nil
                 end
             end
             if sawComplete then return end
@@ -180,6 +187,7 @@ local function progressFor(unit,token)
             if count then return count,id,index end
         end
     end
+    if exact then return end
     if scanner then
         local ok,count,id,index = pcall(scanTarget,token)
         scanner:Hide()
@@ -234,8 +242,8 @@ local function readable(frame)
     return UI.Public(visible) and visible and (number(frame:GetEffectiveAlpha()) or 0) > 0
 end
 
--- One marker. Preview the hovered plate while exploring, lock to the
--- selected target in combat. Never read a different unit's tooltip.
+-- The lead marker. Preview the hovered plate while exploring, lock to the
+-- selected target in combat. It alone tells the guide which objective is covered.
 local function focus()
     local target,hover
     for unit in pairs(activeUnits) do
@@ -280,6 +288,82 @@ function UI.HasTargetQuestProgress(questID, objectiveIndex)
     return ok and visible == true
 end
 
+-- Every other plate of an own objective: the count at rest, without a target or the mouse. Read once when the plate
+-- appears and again when the quest log changes, a few plates at a time. Nothing polls.
+local plates, counts, spare, waiting = {}, {}, {}, {}
+UI.nameplateQuestPlates = plates
+local function stow(unit)
+    local frame = plates[unit]
+    if not frame then return end
+    plates[unit] = nil
+    frame:Hide()
+    frame:ClearAllPoints()
+    frame.relativeTo = nil
+    spare[#spare+1] = frame
+end
+
+local function present(frame)
+    if not UI.Public(frame) or not frame then return end
+    local forbidden = frame:IsForbidden()
+    if not UI.Public(forbidden) or forbidden then return end
+    local visible = frame:IsVisible()
+    return UI.Public(visible) and visible
+end
+
+local function lay(unit)
+    local count = activeUnits[unit] and unit ~= selected and counts[unit]
+    local plate = count and C_NamePlate.GetNamePlateForUnit(unit)
+    if not plate or not present(plate) or not UI.Public(plate.UnitFrame) then return stow(unit) end
+    local reference = UI.PlateHealth and UI.PlateHealth(unit) or plate.UnitFrame or plate
+    if not present(reference) then return stow(unit) end
+    local frame = plates[unit] or table.remove(spare) or makeIndicator()
+    plates[unit] = frame
+    if frame.relativeTo ~= reference then
+        frame:ClearAllPoints()
+        frame:SetPoint("LEFT", reference, "RIGHT", 15, 0)
+        frame.relativeTo = reference
+    end
+    frame.text:SetText(count)
+    frame:Show()
+end
+local function show(unit)
+    if not pcall(lay,unit) then pcall(stow,unit) end
+end
+
+local function ownCount(unit)
+    local player, dead = UnitIsPlayer(unit), UnitIsDead and UnitIsDead(unit)
+    if not UI.Public(player) or player or not UI.Public(dead) or dead then return end
+    local _, place = IsInInstance()
+    if place == "pvp" or place == "arena" then return end
+    return (progressFor(unit,unit,true))
+end
+
+local working
+local function work()
+    working = nil
+    local done = 0
+    for unit in pairs(waiting) do
+        waiting[unit] = nil
+        if activeUnits[unit] then
+            local ok, count = pcall(ownCount,unit)
+            counts[unit] = ok and count or nil
+            show(unit)
+            done = done+1
+            if done >= 8 then break end
+        end
+    end
+    if next(waiting) and not working then
+        working = true
+        C_Timer.After(.05, work)
+    end
+end
+local function ask(unit)
+    waiting[unit] = true
+    if working then return end
+    working = true
+    C_Timer.After(.1, work)
+end
+
 local refresh
 local elapsed = 0
 local function checkHover(_,dt)
@@ -304,18 +388,28 @@ refresh=function()
     if selected == unit and shownCount == count and shownQuest == questID and shownIndex == index then return end
     if selected then indicators[selected] = nil end
     if unit then indicators[unit] = indicator end
+    local before = selected
     selected, shownCount, shownQuest, shownIndex = unit, count, questID, index
+    if before ~= unit then
+        if before then show(before) end
+        if unit then show(unit) end
+    end
     if UI.OnTargetQuestProgressChanged then UI.OnTargetQuestProgressChanged() end
 end
 
 -- Coalesce quest log bursts. Target and plate changes need immediate feedback.
-local queued
-local function refreshSoon()
+local queued, everything
+local function refreshSoon(all)
+    everything = everything or all
     if queued then return end
     queued = true
     C_Timer.After(.2, function()
         queued = nil
         refresh()
+        if everything then
+            everything = nil
+            for unit in pairs(activeUnits) do ask(unit) end
+        end
     end)
 end
 
@@ -340,21 +434,23 @@ function UI.CreateNameplateQuestProgress()
     frame:SetScript("OnEvent", function(_, event, unit)
         if not UI.Public(unit) then return end
         if event == "NAME_PLATE_UNIT_ADDED" and type(unit) == "string" then
-            activeUnits[unit] = true
+            activeUnits[unit], counts[unit] = true, nil
+            ask(unit)
             if isTarget(unit) or (not InCombatLockdown() and focus() == unit) then
                 refresh()
                 -- A newly created plate can still be fading in on its first event.
                 if not selected then refreshSoon() end
             end
         elseif event == "NAME_PLATE_UNIT_REMOVED" and type(unit) == "string" then
-            activeUnits[unit] = nil
+            activeUnits[unit], counts[unit], waiting[unit] = nil, nil, nil
+            stow(unit)
             if selected == unit then refresh() end
         elseif event == "UPDATE_MOUSEOVER_UNIT" or event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_REGEN_DISABLED"
             or event == "PLAYER_REGEN_ENABLED" then
             refresh()
             if not selected and focus() then refreshSoon() end
         else
-            refreshSoon()
+            refreshSoon(true)
         end
     end)
     UI.nameplateQuestProgressFrame = frame

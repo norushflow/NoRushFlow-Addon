@@ -101,6 +101,7 @@ end
 local function wait(t)
     if watcher.OnUpdate then watcher:OnUpdate(t) end
 end
+if ... == "fixture" then return env, project, wait, UI end
 local function awake()
     assert(UI.player.shown and UI.player.alpha == 1 and env.MainActionBar.alpha == 1 and food.alpha == 1 and moved.alpha == 1)
     if not combat and UI.player.driver then

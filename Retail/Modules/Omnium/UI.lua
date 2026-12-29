@@ -72,7 +72,7 @@ function O.Render()
   icon.icon:SetDesaturated(not (row and row.activeIcon))
   local status,statusColor=L["Offen"],Color.muted
   if row and row.match then status,statusColor=L["Passt"],Color.success
-  elseif row and row.rank and row.rank>0 then status,statusColor=L["Abweichend"],Color.gold end
+  elseif row and row.rank and row.rank>0 then status,statusColor=L["Abweichend"],Color.warning or Color.gold end
   icon.status:SetText(status)
   icon.status:SetTextColor(unpack(statusColor))
   if row then

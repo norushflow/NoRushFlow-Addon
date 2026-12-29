@@ -4,7 +4,7 @@ local _, _, config = ...
 local uiDB = config.account.ui
 local _, UI = ...
 local L = UI.L
-local Style = NRF.AuroraMenu(UI.Style)
+local function tr(german, english) return GetLocale() == "deDE" and german or NRF.Inline(german, english) end
 
 -- Keep the export order so quality presets are set before their individual options.
 -- UI scaling is intentionally excluded.
@@ -93,10 +93,15 @@ local preset = {
 
     -- Nameplates
     {"nameplateShowAll", "1"},
+    {"nameplateForceShowUnitName", "1"},
+    {"nameplateShowEnemies", "1"},
+    -- Friendly players: only the name in the class colour, no health bar. NPCs and minions: nothing (zentrale #77).
     {"nameplateShowFriendlyPlayers", "1"},
+    {"nameplateShowFriendlyPlayerMinions", "0"},
+    {"nameplateShowFriendlyNpcs", "0"},
     {"nameplateShowOnlyNameForFriendlyPlayerUnits", "1"},
     {"nameplateSize", "3"},
-    {"nameplateStackingTypes", "A"}, -- enemy plates stack (bitfield as the game exports it)
+    {"nameplateStackingTypes", "AA"}, -- only enemy plates stack: version byte, then the bits (enemy 1, friendly 2) + 0x40
     {"nameplateUseClassColorForFriendlyPlayerUnitNames", "1"},
 
     -- Accessibility > Interface
@@ -371,13 +376,6 @@ local preset = {
     {"nameplateOccludedAlphaMult", "1"},
 }
 
-local function skipPreset()
-    local character = UI.GetCharacterSettings()
-    if character.norushflowPreset == nil then
-        character.norushflowPreset = false
-    end
-end
-
 local function getPresetValue(name)
     if name == "VoiceVADSensitivity" and C_VoiceChat and C_VoiceChat.GetVADSensitivity then
         return C_VoiceChat.GetVADSensitivity()
@@ -409,7 +407,7 @@ function UI.PrintPresetStatus()
     local applied = 0
     local unreadable, different = {}, {}
     for _, entry in ipairs(preset) do
-        local name, wanted = unpack(entry)
+        local name, wanted = entry[1], NRF.PresetValue(uiDB, unpack(entry))
         local ok, current = pcall(getPresetValue, name)
         if not ok or not readable(current) then
             unreadable[#unreadable + 1] = name
@@ -421,25 +419,23 @@ function UI.PrintPresetStatus()
     end
 
     UI.Message(L["Norushflow-Preset: %d von %d Optionen bestätigt."]:format(applied, #preset))
-    local function reportOptions(label, names)
-        if #names == 0 then return end
-        local summary = table.concat(names, ", ", 1, math.min(12, #names))
-        if #names > 12 then summary = summary .. L[" (+%d weitere)"]:format(#names - 12) end
-        UI.Message(label .. summary)
+    local function summary(names, most)
+        local text = table.concat(names, ", ", 1, math.min(most, #names))
+        return #names > most and text .. L[" (+%d weitere)"]:format(#names - most) or text
     end
-    reportOptions(L["Nicht lesbar: "], unreadable)
-    reportOptions(L["Abweichender Wert: "], different)
-    return applied
+    local notes = {}
+    for _, group in ipairs({{L["Nicht lesbar: "], unreadable}, {L["Abweichender Wert: "], different}}) do
+        if #group[2] > 0 then
+            UI.Message(group[1] .. summary(group[2], 12))
+            notes[#notes + 1] = group[1] .. summary(group[2], 2) -- the setup page has room for a few
+        end
+    end
+    return applied, #preset, notes
 end
 
 local function applyPreset()
-    if InCombatLockdown() then
-        UI.Message(L["Bitte nach dem Kampf erneut versuchen."])
-        return
-    end
-
     for _, entry in ipairs(preset) do
-        local name, wanted = unpack(entry)
+        local name, wanted = entry[1], NRF.PresetValue(uiDB, unpack(entry))
         pcall(function()
             local current = getPresetValue(name)
             if readable(current) and not matches(current, wanted) then
@@ -449,189 +445,81 @@ local function applyPreset()
     end
 
     -- Options written by addon code (action bars among them) stay tainted until a reload, and
-    -- Blizzard then blocks their action bar updates in combat. The setup runs first and ends with
-    -- its reload button; the preset status is read back after login, when graphics options that
-    -- affect one another have settled. One reload covers the preset and the layout.
-    local character = UI.GetCharacterSettings()
-    character.norushflowPreset = true
-    character.presetCheck = true
+    -- Blizzard then blocks their action bar updates in combat. The setup ends with its reload button;
+    -- the preset status is read back after login, when graphics options that affect one another have
+    -- settled. One reload covers the preset and the layout.
+    UI.GetCharacterSettings().presetCheck = true
 end
 
-local function confirmPreset()
-    if InCombatLockdown() then
-        UI.Message(L["Bitte nach dem Kampf erneut versuchen."])
+-- These two preferences stay accessible without running or opening layout setup.
+function NRF.RetailUtilityOptions(add, section)
+    local bar, space = UI.MinimapBar, UI.QuestSpace
+    if bar then
+        local conflict = bar.Conflict()
+        local title = L["Minimap-Knopfleiste"] .. " (" .. (conflict or "/reload") .. ")"
+        add("minimapBar", title, bar.IsEnabled(), function(on)
+            if bar.Conflict() then return false end
+            bar.SetEnabled(on)
+            return true
+        end)
+        if conflict then section.minimapBar:SetEnabled(false) end
+    end
+    if space then
+        add("questSpace", L["Leertaste bestätigt Quest- und Gesprächsfenster"], space.IsEnabled(), function(on)
+            space.SetEnabled(on)
+            return true
+        end)
+    end
+end
+
+-- What Retail adds to the guided setup (Shared/Modules/SetupSteps.lua).
+local client = {style = NRF.LookMenu(UI.Style), title = L["NoRushFlow einrichten"], place = NRF.PlaceReload}
+-- Set up or asked once: from then on only `/nrf setup` opens the window.
+function client.acknowledge() UI.GetCharacterSettings().welcomeVersion = UI.RELEASE end
+function client.store()
+    local character = UI.GetCharacterSettings()
+    if type(character.setup) ~= "table" then character.setup = {} end
+    return character.setup
+end
+function client.wanted() return uiDB.enabled ~= false and UI.GetCharacterSettings().welcomeVersion == nil end
+function client.opened() end
+function client.layoutRows(rows)
+    if not UI.GetEditLayoutTemplate() then
+        rows[#rows+1] = {"warn", (L["\n\nDiese Bildschirmauflösung wird nicht unterstützt. Das Layout bleibt unverändert."]:gsub("^%s+", ""))}
         return
     end
-    StaticPopupDialogs["NRF_NORUSHFLOW_PRESET"] = {
-        text = L["Die persönlichen NoRushFlow-Spielsettings überschreiben WoW-Optionen für Gameplay, Grafik, Audio und Netzwerk. Manche Änderungen können auch andere Charaktere betreffen. Außerdem wird das Layout NoRushFlow ersetzt, eigene Änderungen daran gehen verloren. Danach die UI neu laden. Möchtest du sie übernehmen?"],
-        button1 = L["Übernehmen"],
-        button2 = L["Ohne Preset"],
-        OnAccept = function() UI.RunSetup(applyPreset) end,
-        OnCancel = function()
-            skipPreset()
-            UI.welcome.presetButton:Hide()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
-    StaticPopup_Show("NRF_NORUSHFLOW_PRESET")
+    rows[#rows+1] = {"text", tr("Baut das Layout NoRushFlow passend zu deinem Bildschirm auf.", "Builds the NoRushFlow layout to fit your screen.")}
+    rows[#rows+1] = {"warn", tr("Eigene Änderungen an diesem Layout werden ersetzt, andere Layouts bleiben.", "Your own changes to this layout are replaced, other layouts stay.")}
 end
-
--- Long translations must not run past the window edge: buttons grow with their text up to a limit,
--- checkbox labels wrap inside the available width.
-local function fitButton(button, minWidth, maxWidth)
-    local label = button.GetFontString and button:GetFontString()
-    if label and button.nrfBaseSize and label.GetFont then
-        local face, _, flags = label:GetFont()
-        if face then label:SetFont(face, button.nrfBaseSize, flags) end
-    end
-    local width = label and label:GetStringWidth() or 0
-    button:SetWidth(math.max(minWidth, math.min(maxWidth, math.ceil(width) + 28)))
-    if button.NRFFitLabel then button:NRFFitLabel() end
-end
-
-local function wrapCheck(check, width)
-    local label = check.Text
-    if not (label and label.SetWidth) then return end
-    label:SetWidth(width)
-    label:SetJustifyH("LEFT")
-    label:SetWordWrap(true)
-end
-
-function UI.ShowWelcome(force)
-    local db = uiDB
-    if not db then return end
-    local character = UI.GetCharacterSettings()
-    if not force and (character.welcomeVersion == UI.VERSION or db.enabled == false) then return end
-    if InCombatLockdown() then return end
-    if not UI.welcome then
-        local panel = CreateFrame("Frame", nil, UIParent)
-        panel:SetSize(480, 630)
-        Style.Window(panel, 56)
-        panel:SetPoint("CENTER", UIParent, "CENTER", 0, 70)
-        panel:SetFrameStrata("DIALOG")
-        panel:EnableMouse(true)
-        panel:SetClampedToScreen(true)
-        local title = Style.Text(panel, "title")
-        title:SetPoint("TOP", panel, "TOP", 0, -19)
-        NRF.SetMenuLogo(panel, 64, -29)
-        title:SetText(L["NoRushFlow einrichten"])
-        local warning = UI.Text(panel, "heading", "TOP", panel, 0, -72, Style.Color.danger)
-        warning:SetText(L["Vorsicht: Layout wird überschrieben!"])
-        local description = UI.Text(panel, "body", "TOP", panel, 0, -104)
-        description:SetWidth(480 - 2 * Style.Spacing.panel)
-        description:SetWordWrap(true)
-        local footer = Style.Divider(panel)
-        footer:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", Style.Spacing.panel, 132)
-        footer:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -Style.Spacing.panel, 132)
-        local variantLabel = Style.Text(panel, "small", Style.Color.muted)
-        variantLabel:SetPoint("BOTTOM", panel, "BOTTOM", 0, 242)
-        variantLabel:SetText(L["Design"])
-        local questSpace = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-        Style.Check(questSpace)
-        questSpace:SetSize(26, 26)
-        questSpace:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", Style.Spacing.panel, 266)
-        questSpace.Text:SetText(L["Leertaste bestätigt Quest- und Gesprächsfenster"])
-        wrapCheck(questSpace, 480 - 2 * Style.Spacing.panel - 34)
-        questSpace:SetChecked(not UI.QuestSpace or UI.QuestSpace.IsEnabled())
-        questSpace:SetScript("OnClick", function(self)
-            if UI.QuestSpace then UI.QuestSpace.SetEnabled(self:GetChecked()) else uiDB.questSpace = self:GetChecked() and true or false end
-        end)
-        local minimapBar = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-        Style.Check(minimapBar)
-        minimapBar:SetSize(26, 26)
-        minimapBar:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", Style.Spacing.panel, 304)
-        local bar = UI.MinimapBar
-        local conflict = bar and bar.Conflict()
-        minimapBar.Text:SetText(conflict and (L["Minimap-Knopfleiste"] .. " (" .. conflict .. ")") or L["Minimap-Knopfleiste (Addon-Icons einsammeln)"])
-        wrapCheck(minimapBar, 480 - 2 * Style.Spacing.panel - 34)
-        minimapBar:SetChecked(bar and bar.IsEnabled() or false)
-        if conflict or not bar then minimapBar:Disable() end
-        minimapBar:SetScript("OnClick", function(self)
-            if bar then bar.SetEnabled(self:GetChecked()) end
-            UI.Message(L["Design gespeichert. Mit /reload anwenden."])
-        end)
-        -- One UI (NoRushFlow, formerly Aurora Kompakt): no design choice any more.
-        local setup = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-        setup:SetSize(220, 32)
-        setup:SetPoint("BOTTOM", panel, "BOTTOM", 0, 42)
-        Style.Button(setup)
-        local presetButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-        presetButton:SetSize(252, 30)
-        presetButton:SetPoint("BOTTOM", panel, "BOTTOM", 0, 90)
-        presetButton:SetText(L["Norushflow-Preset übernehmen"])
-        fitButton(presetButton, 252, 440)
-        Style.Button(presetButton)
-        presetButton:SetScript("OnClick", confirmPreset)
-        panel.presetButton = presetButton
-        local close = Style.Close(CreateFrame("Button", nil, panel, "UIPanelCloseButton"))
-        close:SetScript("OnClick", function()
-            skipPreset()
-            panel:Hide()
-        end)
-        local hint = UI.Text(panel, "small", "BOTTOM", panel, 0, 18, Style.Color.muted)
-        hint:SetText(L["Erneut öffnen: /nrf setup"])
-        panel.description = description
-        panel.setupButton = setup
-        panel.closeButton = close
-        UI.welcome = panel
-    end
-    -- The template follows the detected screen automatically; only an unsupported screen is mentioned.
-    UI.welcome.description:SetText("Version " .. UI.VERSION .. L["\n\nDas Layout NoRushFlow wird durch die passende Vorlage ersetzt. Eigene Änderungen an diesem Layout gehen verloren. Andere Layouts bleiben erhalten.\n\nBitte vorher den Bearbeitungsmodus schließen."] .. (UI.GetEditLayoutTemplate()
-        and "" or L["\n\nDiese Bildschirmauflösung wird nicht unterstützt. Das Layout bleibt unverändert."]))
-    local setup = UI.welcome.setupButton
-    setup:SetText(L["One Button Setup"])
-    fitButton(setup, 220, 440)
-    setup:SetScript("OnClick", function()
-        skipPreset()
-        UI.RunSetup()
+function client.layout(finish, withPreset)
+    UI.ApplySetupLayout(function(ok, why)
+        if not ok then
+            if InCombatLockdown() then return finish(nil) end -- again after the fight
+            return finish(false, {why = why})
+        end
+        if withPreset then applyPreset() end
+        finish(true, {preset = withPreset and "check" or nil}) -- Nothing is confirmed before the check after the reload.
     end)
-    setup:Show()
-    if force or character.norushflowPreset == nil then
-        UI.welcome.presetButton:Show()
-    else
-        UI.welcome.presetButton:Hide()
-    end
-    UI.welcome:Show()
-    character.welcomeVersion = UI.VERSION
 end
-
-function UI.ShowSetupComplete()
-    UI.Message(L["Layout eingerichtet. Zum Abschließen die UI neu laden oder /reload eingeben."])
-    if UI.welcome then
-        UI.welcome.presetButton:Hide()
-        UI.welcome.description:SetText(L["Layout eingerichtet. Zum Abschließen die UI neu laden oder /reload eingeben."])
-        local button = UI.welcome.setupButton
-        button:SetText(L["UI neu laden"])
-        fitButton(button, 220, 440)
-        button:SetScript("OnClick", function()
-            if InCombatLockdown() then
-                UI.Message(L["Bitte nach dem Kampf erneut versuchen."])
-                return
-            end
-            ReloadUI()
-        end)
-        button:Show()
-        UI.welcome:Show()
-    end
+function client.reload() NRF.AskReload() end -- the click itself lands on the secure button above it (NRF.PlaceReload)
+if NRF.SetupSteps then NRF.SetupSteps.client = client end
+function UI.ShowWelcome(force)
+    if NRF.SetupSteps then UI.welcome = NRF.SetupSteps.Show(client, force) end
 end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_LOGIN" then
-        C_Timer.After(0, function() UI.ShowWelcome() end)
-        local character = UI.GetCharacterSettings()
-        if character.presetCheck then
-            character.presetCheck = nil
-            C_Timer.After(1, function()
-                if UI.PrintPresetStatus() == 0 then character.norushflowPreset = false end
-            end)
-        end
-    else
-        UI.ShowWelcome()
+    if event ~= "PLAYER_LOGIN" then return UI.ShowWelcome() end
+    C_Timer.After(0, function() UI.ShowWelcome() end)
+    local character = UI.GetCharacterSettings()
+    if character.presetCheck then
+        character.presetCheck = nil
+        C_Timer.After(1, function()
+            local applied, all, notes = UI.PrintPresetStatus()
+            if NRF.SetupSteps then NRF.SetupSteps.Preset(applied, all, notes) end
+        end)
     end
 end)
 end)

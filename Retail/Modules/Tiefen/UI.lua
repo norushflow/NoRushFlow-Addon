@@ -5,7 +5,7 @@ local L = NRF.L
 local TB = NRF.Tiefen
 local Style = Project.AuroraMenu(NRF.Style)
 local Color = Style.Color
-local GOLD, GREY, GREEN = Style.Hex(Color.gold), Style.Hex(Color.muted), Style.Hex(Color.success)
+local CHANGE, GREY, GREEN = Style.Hex(Color.warning or Color.gold), Style.Hex(Color.muted), Style.Hex(Color.success)
 local panel, context, explanation, status
 local rows, styleButtons
 local WIDTH, HEIGHT = 438, 578
@@ -130,7 +130,7 @@ function TB.Render()
         explanation:SetText(TB.styles[style] .. " · " .. (plain(recommendation.reason) or ""))
         for i,row in ipairs(recommendation.rows) do
             local frame=rows[i]
-            local marker=row.match and GREEN..L["Passt"] or row.choice and GOLD..L["Ändern"] or GREY..L["Offen"]
+            local marker=row.match and GREEN..L["Passt"] or row.choice and CHANGE..L["Ändern"] or GREY..L["Offen"]
             local rank=integer(row.choice and row.choice.rank)
             rank = rank and L[" · Rang "]..rank or ""
             frame.name:SetText((plain(row.name) or L["Unbekannt"]) .. rank)

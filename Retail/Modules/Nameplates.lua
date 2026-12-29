@@ -8,7 +8,7 @@ local Style = UI.Style
 local uiDB = config and config.account and config.account.ui
 local enabled = not (uiDB and uiDB.blizzardSkin == false)
 local WHITE = "Interface\\Buttons\\WHITE8X8"
-local DARK = {0, 0, 0, .85}
+local DARK = UI.Kompakt.pal.rim or {0, 0, 0, .85}
 
 local weak = function() return setmetatable({}, {__mode = "k"}) end
 local plates, castColor = weak(), weak()
@@ -33,7 +33,7 @@ local function healthColor(frame)
     if not public(r, g, b) or b > .1 then return end
     local pal, color = UI.Kompakt.pal, nil
     if r > .9 and g < .1 then color = pal.hostile
-    elseif r > .9 and g > .9 then color = pal.accent
+    elseif r > .9 and g > .9 then color = pal.neutral or pal.accent
     elseif r < .1 and g > .9 then color = pal.pet end
     if color then bar:SetStatusBarColor(color[1], color[2], color[3]) end
 end
@@ -73,7 +73,7 @@ local function castKind(asset)
     if asset:find("uninterrupt", 1, true) then return pal.muted end
     if asset:find("interrupted", 1, true) then return pal.hostile end
     if asset:find("channel", 1, true) then return pal.channel end
-    if asset:find("castingbar", 1, true) then return pal.accent end
+    if asset:find("castingbar", 1, true) then return pal.violet or pal.accent end
 end
 
 local function castFill(bar)

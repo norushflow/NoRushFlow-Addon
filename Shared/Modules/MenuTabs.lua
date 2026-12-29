@@ -1,8 +1,8 @@
 local _, Project = ...
-Project.Register("Both", "NRF", function(_, NRF)
+Project.Register("Forever", "NRF", function(_, NRF)
 -- Keep the header and footer on the window. Only the page contents change
 -- visibility, so switching tabs never recreates controls or applies settings.
-function NRF.BuildMenuTabs(panel, style, hintText)
+function NRF.BuildMenuTabs(panel, style)
     local L = NRF.L
     local tabs = {}
     local function page(key)
@@ -64,7 +64,6 @@ function NRF.BuildMenuTabs(panel, style, hintText)
         label:SetText(text)
         return label:GetStringHeight() or 0
     end
-    local barModule
     local height = 0
     for _, entry in ipairs(NRF.modules) do
         local check = style.Check(CreateFrame("CheckButton", nil, modules, "UICheckButtonTemplate"))
@@ -73,12 +72,12 @@ function NRF.BuildMenuTabs(panel, style, hintText)
         check:SetChecked(NRF.db.enabled[entry.key])
         check:SetScript("OnClick", function(self)
             NRF.db.enabled[entry.key] = self:GetChecked() and true or false
+            if entry.key == "bars" and NRF.loaded.bars and not NRF.db.enabled.bars then NRF.Bars.Enable(false) end
             NRF.Message(L["Modulauswahl gespeichert. Mit /reload anwenden."])
         end)
         local function open() NRF.OpenModule(entry) end
         if entry.key == "bars" then
-            barModule = entry
-            button(modules, L["Aktionsleisten-Vorlagen"], 55, -height, 312, function() panel.SelectTab("bars") end)
+            button(modules, NRF.Bars.title, 55, -height, 312, function() panel.SelectTab("bars") end)
         elseif entry.key == "consumables" then
             local row = button(modules, entry.name, 55, -height, 276, open)
             local lock = NRF.CreateConsumablesLock(modules, NRF.consumablesEditing, function()
@@ -98,29 +97,20 @@ function NRF.BuildMenuTabs(panel, style, hintText)
         gather:SetPoint("TOPLEFT", 22, -height)
         height = height + 36
     end
-    height = height + note(modules, hintText, -height)
-    -- Size for the tallest page so the tabs stay under the pointer. The
-    -- template status can grow after loading a profile or changing role.
-    local fixedHeight = math.max(height, options and 78 + options.extraHeight or 0)
-    local function fit(templateHeight)
-        local total = math.ceil(117 + math.max(fixedHeight, 42 + templateHeight) + footerHeight)
-        panel:SetHeight(total)
-        local w, h = UIParent:GetWidth(), UIParent:GetHeight()
-        if w > 40 and h > 40 then
-            panel:SetScale(math.min(1, (w - 40) / 390, (h - 40) / total))
-        end
-    end
-    local templateHeight = 0
-    if NRF.loaded.bars and NRF.Bars and NRF.Bars.BuildMenu then
-        NRF.Bars.menuButton = button(bars, NRF.Bars.RowText(), 22, 0, 346, function()
-            NRF.OpenModule(barModule)
-        end)
-        templateHeight = NRF.Bars.BuildMenu(bars, -42, fit)
+    if NRF.loaded.bars then
+        NRF.Bars.menuButton = button(bars, NRF.Bars.title, 22, 0, 346, function() NRF.Bars.Open() end)
+        button(bars, NRF.Bars.legacyTitle, 22, -38, 346, function() NRF.Bars.Open(true) end)
+        height = math.max(height, 82 + note(bars, NRF.Bars.help, -82))
     else
         note(bars, L["Modul aktivieren und die Oberfläche neu laden."], 0)
         button(bars, title, 22, -42, 346, function() panel.SelectTab("modules") end)
     end
-    fit(templateHeight)
+    local total = math.ceil(117 + math.max(height, options and 78 + options.extraHeight or 0) + footerHeight)
+    panel:SetHeight(total)
+    local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+    if w > 40 and h > 40 then
+        panel:SetScale(math.min(1, (w - 40) / 390, (h - 40) / total))
+    end
     panel.SelectTab("modules")
 end
 end)

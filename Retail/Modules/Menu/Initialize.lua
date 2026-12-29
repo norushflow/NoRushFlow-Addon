@@ -20,12 +20,16 @@ function NRF.Initialize()
     end
     SlashCmdList.NRFMENU=function(input)
         local command=(input or ""):match("^%s*(.-)%s*$"):lower()
-        local aliases={chars=1,charaktere=1,tiefen=2,omnium=3,transmog=4,meter=5,schadensmeter=5,bars=6,leisten=6,aktionsleisten=6,ring=7,ringe=7}
-        if aliases[command] then
-            local module=NRF.modules[aliases[command]]
-            if module and module.key=="bars" then NRF.Toggle("bars")
-            else NRF.OpenModule(module) end
-        else NRF.Toggle() end
+        local aliases={chars="characters",charaktere="characters",tiefen="delves",omnium="omnium",
+            meter="meters",schadensmeter="meters",bars="bars",leisten="bars",aktionsleisten="bars",ring="rings",ringe="rings"}
+        if Project.retailDungeonTransmog then aliases.transmog="transmog" end
+        for _, module in ipairs(NRF.modules) do
+            if module.key == aliases[command] then
+                if module.key=="bars" then return NRF.Toggle("bars") end
+                return NRF.OpenModule(module)
+            end
+        end
+        NRF.Toggle()
     end
 end
 events:SetScript("OnEvent",function()

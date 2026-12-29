@@ -1,0 +1,1063 @@
+# DB2 12.1.7.71535 / 1.60.1.71542. Class spells only. No addon catalogue used.
+# Client class spec:role... / class function specs source name spell:modeledLevel:rank[:replacementBases]...
+# L skill line, S specialization, T optional talent, ? no reliable level. - applies to all specs.
+# cleanse = cleansing or offensive dispel, excluded from core keys.
+# util = situational spell (DB2 12.1.7.71586 / 1.60.1.71619), calm = outside of fights. Both get a free slot next to the keypad.
+Retail	WARRIOR	71:DAMAGER	72:DAMAGER	73:TANK
+Retail	PALADIN	65:HEALER	66:TANK	70:DAMAGER
+Retail	HUNTER	253:DAMAGER	254:DAMAGER	255:DAMAGER
+Retail	ROGUE	259:DAMAGER	260:DAMAGER	261:DAMAGER
+Retail	PRIEST	256:HEALER	257:HEALER	258:DAMAGER
+Retail	DEATHKNIGHT	250:TANK	251:DAMAGER	252:DAMAGER
+Retail	SHAMAN	262:DAMAGER	263:DAMAGER	264:HEALER
+Retail	MAGE	62:DAMAGER	63:DAMAGER	64:DAMAGER
+Retail	WARLOCK	265:DAMAGER	266:DAMAGER	267:DAMAGER
+Retail	MONK	268:TANK	269:DAMAGER	270:HEALER
+Retail	DRUID	102:DAMAGER	103:DAMAGER	104:TANK	105:HEALER
+Retail	DEMONHUNTER	577:DAMAGER	581:TANK	1480:DAMAGER
+Retail	EVOKER	1467:DAMAGER	1468:HEALER	1473:DAMAGER
+WARRIOR	cd	71,72,73	T	Avatar	107574:51:0
+WARRIOR	click	-	L	Battle Shout	6673:10:0
+WARRIOR	def	-	L	Berserker Rage	18499:12:0
+WARRIOR	def	71,72,73	T	Berserker Shout	384100:26:0:18499
+WARRIOR	cd	71,72	T	Bladestorm	227847:51:0
+WARRIOR	core	72	T	Bloodthirst	23881:11:0
+WARRIOR	taunt	73	S	Challenging Shout	1161:16:0
+WARRIOR	cd	71,72,73	T	Champion's Spear	376079:56:0
+WARRIOR	move	-	L	Charge	100:2:0
+WARRIOR	cd	71	T	Colossus Smash	167105:27:0
+WARRIOR	def	71,72,73	T	Defensive Stance	386208:10:0
+WARRIOR	cd	71,73	T	Demolish	436358:71:0
+WARRIOR	def	73	T	Demoralizing Shout	1160:11:0
+WARRIOR	core	73	S	Devastate	20243:10:0
+WARRIOR	def	71	T	Die by the Sword	118038:11:0
+WARRIOR	taunt	73	T	Disrupting Shout	386071:11:0:1161
+WARRIOR	def	72	T	Enraged Regeneration	184364:11:0
+WARRIOR	core	72	S	Execute	5308:10:0:163201
+WARRIOR	core	-	L	Execute	163201:10:0
+WARRIOR	core	-	L	Hamstring	1715:4:0
+WARRIOR	move	71,72,73	T	Heroic Leap	6544:10:0
+WARRIOR	core	-	L	Heroic Throw	57755:10:0
+WARRIOR	def	73	T	Ignore Pain	190456:11:0
+WARRIOR	def	71	T	Ignore Pain	1277297:11:0
+WARRIOR	heal	71,72,73	T	Impending Victory	202168:10:0:34428
+WARRIOR	def	71,72	T	Interpose	1244088:10:0
+WARRIOR	move	71,72,73	T	Intervene	3411:10:0
+WARRIOR	control	71,72,73	T	Intimidating Shout	5246:26:0
+WARRIOR	core	71	T	Mortal Strike	12294:11:0
+WARRIOR	cd	72	T	Odyn's Fury	385059:51:0
+WARRIOR	core	71	T	Overpower	7384:11:0
+WARRIOR	kick	-	L	Pummel	6552:7:0
+WARRIOR	core	72	T	Raging Blow	85288:11:0
+WARRIOR	def	71,72,73	T	Rallying Cry	97462:26:0
+WARRIOR	core	72	T	Rampage	184367:27:0:1464
+WARRIOR	cd	71,73	T	Ravager	228920:51:0
+WARRIOR	cd	72	T	Recklessness	1719:27:0
+WARRIOR	core	71	T	Rend	772:10:0
+WARRIOR	core	73	T	Revenge	6572:11:0:1464
+WARRIOR	def	-	L	Shield Block	2565:6:0
+WARRIOR	stun	73	T	Shield Charge	385952:51:0
+WARRIOR	core	-	L	Shield Slam	23922:3:0
+WARRIOR	def	73	T	Shield Wall	871:27:0
+WARRIOR	stun	71,72,73	T	Shockwave	46968:26:0
+WARRIOR	core	-	L	Slam	1464:1:0
+WARRIOR	def	71,72,73	T	Spell Reflection	23920:26:0
+WARRIOR	stun	71,72,73	T	Storm Bolt	107570:10:0
+WARRIOR	cd	71	S	Sweeping Strikes	260708:10:0
+WARRIOR	taunt	-	L	Taunt	355:8:0
+WARRIOR	core	71,72,73	T	Thunder Clap	6343:10:0
+WARRIOR	heal	-	L	Victory Rush	34428:5:0
+WARRIOR	core	-	L	Whirlwind	1680:9:0
+WARRIOR	core	72	S	Whirlwind	190411:10:0:1680
+WARRIOR	util	-	T	Piercing Howl	12323:1:0
+WARRIOR	util	-	T	Shattering Throw	64382:1:0
+WARRIOR	util	-	T	Wrecking Throw	384110:1:0
+PALADIN	def	66	T	Ardent Defender	31850:42:0
+PALADIN	cd	65	T	Aura Mastery	31821:11:0
+PALADIN	kick	66	T	Avenger's Shield	31935:11:0
+PALADIN	cd	65	T	Avenging Crusader	216331:51:0:31884
+PALADIN	cd	65,66,70	T	Avenging Wrath	31884:11:0
+PALADIN	click	65	S	Beacon of Light	53563:16:0
+PALADIN	core	70	T	Blade of Justice	184575:19:0
+PALADIN	core	66	T	Blessed Hammer	204019:11:0:35395
+PALADIN	core	65,66,70	T	Blessing of Freedom	1044:22:0
+PALADIN	def	65,66,70	T	Blessing of Protection	1022:26:0
+PALADIN	def	65,66,70	T	Blessing of Sacrifice	6940:41:0
+PALADIN	def	66	T	Blessing of Spellwarding	204018:11:0
+PALADIN	control	65,66,70	T	Blinding Light	115750:10:0
+PALADIN	cleanse	65	S	Cleanse	4987:10:0:440013
+PALADIN	cleanse	66,70	T	Cleanse Toxins	213644:10:0
+PALADIN	cleanse	65	S	Cleanse Toxins	440013:10:0
+PALADIN	click	65,66,70	T	Concentration Aura	317920:52:0
+PALADIN	core	-	L	Consecration	26573:6:0
+PALADIN	core	-	L	Crusader Strike	35395:1:0
+PALADIN	click	65,66,70	T	Devotion Aura	465:10:0
+PALADIN	def	65	S	Divine Protection	498:26:0
+PALADIN	def	70	S	Divine Protection	403876:10:0
+PALADIN	def	-	L	Divine Shield	642:10:0
+PALADIN	move	65,66,70	T	Divine Steed	190784:10:0
+PALADIN	core	70	T	Divine Storm	53385:11:0
+PALADIN	cd	65,66,70	T	Divine Toll	375576:26:0
+PALADIN	heal	65,70	T	Eternal Flame	156322:71:0:85673
+PALADIN	cd	70	T	Execution Sentence	343527:51:0
+PALADIN	core	70	T	Final Verdict	383328:11:0:85256
+PALADIN	direct	-	L	Flash of Light	19750:4:0
+PALADIN	def	66	T	Guardian of Ancient Kings	86659:39:0
+PALADIN	stun	-	L	Hammer of Justice	853:5:0
+PALADIN	core	-	?	Hammer of Wrath	24275:0:0
+PALADIN	core	66	T	Hammer of the Righteous	53595:11:0:35395
+PALADIN	taunt	-	L	Hand of Reckoning	62124:9:0
+PALADIN	def	65,66	T	Holy Bulwark	432459:71:0
+PALADIN	heal	65	S	Holy Light	82326:11:0
+PALADIN	cd	65	T	Holy Prism	114165:26:0
+PALADIN	core	65	T	Holy Shock	20473:11:0:35395
+PALADIN	core	-	L	Intercession	391054:19:0
+PALADIN	core	-	L	Judgment	20271:3:0
+PALADIN	core	65	S	Judgment	275773:10:0:20271
+PALADIN	core	66	S	Judgment	275779:10:0:20271
+PALADIN	def	65,66,70	T	Lay on Hands	633:14:0
+PALADIN	kick	66,70	T	Rebuke	96231:27:0
+PALADIN	cd	66	T	Sentinel	389539:51:0:31884
+PALADIN	core	-	L	Shield of the Righteous	53600:2:0
+PALADIN	core	65	S	Shield of the Righteous	415091:10:0:53600
+PALADIN	core	70	T	Templar Strike	407480:27:0:35395
+PALADIN	core	70	S	Templar's Verdict	85256:10:0
+PALADIN	control	65,66,70	T	Turn Evil	10326:10:0
+PALADIN	cd	70	T	Wake of Ashes	255937:51:0
+PALADIN	heal	-	L	Word of Glory	85673:7:0
+PALADIN	calm	-	L	Redemption	7328:13:0
+PALADIN	calm	65	S	Absolution	212056:44:0
+HUNTER	core	254	T	Aimed Shot	19434:11:0
+HUNTER	core	-	L	Arcane Shot	185358:2:0
+HUNTER	move	-	L	Aspect of the Cheetah	186257:5:0
+HUNTER	cd	255	S	Aspect of the Eagle	186289:24:0
+HUNTER	def	-	L	Aspect of the Turtle	186265:8:0
+HUNTER	core	253	T	Barbed Shot	217200:12:0:56641
+HUNTER	cd	253	T	Bestial Wrath	19574:20:0
+HUNTER	control	253,254,255	T	Binding Shot	109248:56:0
+HUNTER	core	253	T	Black Arrow	466930:71:0
+HUNTER	cd	255	T	Boomstick	1261193:11:0
+HUNTER	def	253,254,255	T	Camouflage	199483:26:0
+HUNTER	core	253	T	Cobra Shot	193455:14:0:185358
+HUNTER	core	253,254,255	T	Concussive Shot	5116:13:0:195645
+HUNTER	kick	253,254	T	Counter Shot	147362:18:0
+HUNTER	move	-	L	Disengage	781:4:0
+HUNTER	heal	-	L	Exhilaration	109304:9:0
+HUNTER	def	-	L	Feign Death	5384:6:0
+HUNTER	control	-	L	Freezing Trap	187650:10:0
+HUNTER	move	255	S	Harpoon	190925:14:0
+HUNTER	core	255	S	Hatchet Toss	193265:12:0:185358
+HUNTER	core	-	L	Hunter's Mark	257284:7:0
+HUNTER	stun	253,255	T	Intimidation	19577:56:0
+HUNTER	stun	254	T	Intimidation	474421:56:0
+HUNTER	core	253	T	Kill Command	34026:11:0
+HUNTER	core	255	T	Kill Command	259489:11:0:56641
+HUNTER	core	254	T	Kill Shot	53351:42:0
+HUNTER	core	-	L	Mend Pet	136:5:0
+HUNTER	core	253,254,255	T	Misdirection	34477:27:0
+HUNTER	core	254	S	Multi-Shot	257620:10:0
+HUNTER	kick	255	T	Muzzle	187707:18:0
+HUNTER	cd	254	T	Rapid Fire	257044:11:0
+HUNTER	core	255	T	Raptor Strike	186270:11:0
+HUNTER	core	-	L	Revive Pet	982:5:0
+HUNTER	def	253,254,255	T	Roar of Sacrifice	53480:56:0
+HUNTER	control	253,254,255	T	Scare Beast	1513:39:0
+HUNTER	core	-	L	Steady Shot	56641:1:0
+HUNTER	def	253,254,255	T	Survival of the Fittest	264735:10:0
+HUNTER	cd	255	T	Takedown	1250646:51:0
+HUNTER	cleanse	253,254,255	T	Tranquilizing Shot	19801:37:0
+HUNTER	cd	254	T	Trueshot	288613:27:0
+HUNTER	core	255	T	Wildfire Bomb	259495:20:0
+HUNTER	core	-	L	Wing Clip	195645:3:0
+HUNTER	util	-	T	Tar Trap	187698:21:0
+HUNTER	util	-	L	Command Pet	272651:22:0
+HUNTER	util	254	S	Harrier's Cry	466904:48:0
+HUNTER	util	-	L	Flare	1543:19:0
+HUNTER	calm	-	L	Call Pet 1	883:5:0
+ROGUE	cd	260	T	Adrenaline Rush	13750:11:0
+ROGUE	core	261	S	Backstab	53:12:0:1752
+ROGUE	core	260	S	Between the Eyes	315341:17:0
+ROGUE	cd	260	S	Blade Flurry	13877:13:0
+ROGUE	move	260	T	Blade Rush	271877:27:0
+ROGUE	control	259,260,261	T	Blind	2094:39:0
+ROGUE	stun	-	L	Cheap Shot	1833:3:0
+ROGUE	def	259,260,261	T	Cloak of Shadows	31224:47:0
+ROGUE	heal	-	L	Crimson Vial	185311:8:0
+ROGUE	click	-	L	Crippling Poison	3408:10:0
+ROGUE	click	259	T	Deadly Poison	2823:13:0
+ROGUE	cd	259	T	Deathmark	360194:27:0
+ROGUE	core	260	S	Dispatch	2098:22:0:196819
+ROGUE	core	259	S	Envenom	32645:22:0:196819
+ROGUE	def	259,260,261	T	Evasion	5277:26:0
+ROGUE	core	-	L	Eviscerate	196819:2:0
+ROGUE	core	259	S	Fan of Knives	51723:19:0
+ROGUE	def	-	L	Feint	1966:12:0
+ROGUE	core	259	S	Garrote	703:11:0
+ROGUE	core	261	T	Gloomblade	200758:27:0:53
+ROGUE	cd	261	T	Goremaw's Bite	426591:27:0
+ROGUE	control	259,260,261	T	Gouge	1776:46:0
+ROGUE	move	260	S	Grappling Hook	195457:16:0
+ROGUE	click	-	L	Instant Poison	315584:10:0
+ROGUE	cd	260	T	Keep It Rolling	381989:51:0
+ROGUE	kick	-	L	Kick	1766:6:0
+ROGUE	stun	-	L	Kidney Shot	408:13:0
+ROGUE	cd	259	T	Kingsbane	385627:51:0
+ROGUE	core	259	S	Mutilate	1329:12:0:1752
+ROGUE	core	260	S	Pistol Shot	185763:12:0
+ROGUE	core	259	S	Poisoned Knife	185565:29:0
+ROGUE	cd	260	T	Preparation	1277933:51:0
+ROGUE	cd	260	S	Roll the Bones	1214909:19:0
+ROGUE	core	259	S	Rupture	1943:13:0
+ROGUE	cd	261	S	Secret Technique	280719:25:0
+ROGUE	cd	261	T	Shadow Blades	121471:42:0
+ROGUE	cd	261	S	Shadow Dance	185313:22:0
+ROGUE	move	259,261	S	Shadowstep	36554:11:0
+ROGUE	core	259,260,261	T	Shiv	5938:32:0
+ROGUE	core	261	S	Shuriken Toss	114014:16:0
+ROGUE	core	-	L	Sinister Strike	1752:1:0
+ROGUE	core	260	S	Sinister Strike	193315:10:0:1752
+ROGUE	core	-	L	Slice and Dice	315496:9:0
+ROGUE	move	-	L	Sprint	2983:5:0
+ROGUE	core	-	L	Stealth	1784:3:0
+ROGUE	cd	259,260,261	T	Thistle Tea	381623:56:0
+ROGUE	cd	259,260,261	T	Thistle Tea	1298826:56:0
+ROGUE	core	259,260,261	T	Tricks of the Trade	57934:48:0
+ROGUE	def	-	L	Vanish	1856:17:0
+ROGUE	util	-	L	Shroud of Concealment	114018:28:0
+ROGUE	util	-	L	Distract	1725:28:0
+ROGUE	util	-	L	Sap	6770:11:0
+PRIEST	move	256,257,258	T	Angelic Feather	121536:10:0
+PRIEST	cd	257	T	Apotheosis	200183:27:0
+PRIEST	def	256,257,258	T	Desperate Prayer	19236:26:0
+PRIEST	cleanse	256,257,258	T	Dispel Magic	528:24:0
+PRIEST	def	258	S	Dispersion	47585:13:0
+PRIEST	cd	257	T	Divine Hymn	64843:27:0
+PRIEST	cd	256	T	Evangelism	472433:27:0
+PRIEST	def	256,257,258	T	Fade	586:26:0
+PRIEST	direct	-	L	Flash Heal	2061:3:0
+PRIEST	def	257	T	Guardian Spirit	47788:11:0
+PRIEST	core	257	T	Holy Fire	14914:10:0:589
+PRIEST	control	257	T	Holy Word: Chastise	88625:11:0
+PRIEST	heal	257	T	Holy Word: Sanctify	34861:11:0
+PRIEST	heal	257	T	Holy Word: Serenity	2050:11:0
+PRIEST	core	256,257,258	T	Leap of Faith	73325:49:0
+PRIEST	cleanse	256,257,258	T	Mass Dispel	32375:42:0
+PRIEST	core	256,258	T	Mind Blast	8092:10:0
+PRIEST	core	258	S	Mind Flay	15407:10:0:585
+PRIEST	def	256	T	Pain Suppression	33206:11:0
+PRIEST	core	256	S	Penance	47540:11:0
+PRIEST	heal	256	S	Plea	200829:80:0
+PRIEST	cd	256,257,258	T	Power Infusion	10060:58:0
+PRIEST	cd	256	T	Power Word: Barrier	62618:11:0
+PRIEST	click	-	L	Power Word: Fortitude	21562:6:0
+PRIEST	heal	256	T	Power Word: Radiance	194509:11:0
+PRIEST	def	-	L	Power Word: Shield	17:4:0
+PRIEST	heal	257	T	Prayer of Healing	596:11:0
+PRIEST	heal	257	S	Prayer of Mending	33076:11:0:17
+PRIEST	control	256,257,258	T	Psychic Scream	8122:10:0
+PRIEST	cleanse	256,257	S	Purify	527:10:0:440006
+PRIEST	cleanse	258	T	Purify Disease	213634:18:0
+PRIEST	cleanse	256,257	S	Purify Disease	440006:10:0
+PRIEST	control	256,257,258	T	Shackle Horror	9484:28:0
+PRIEST	core	256,257,258	T	Shadow Word: Death	32379:26:0
+PRIEST	core	258	T	Shadow Word: Madness	335467:11:0
+PRIEST	core	-	L	Shadow Word: Pain	589:2:0
+PRIEST	kick	258	S	Silence	15487:26:0
+PRIEST	core	-	L	Smite	585:1:0
+PRIEST	cd	256	T	Ultimate Penitence	421453:11:0
+PRIEST	cd	258	S	Vampiric Embrace	15286:25:0
+PRIEST	core	258	S	Vampiric Touch	34914:10:0
+PRIEST	cd	258	T	Void Torrent	263165:71:0
+PRIEST	cd	258	T	Voidform	228260:27:0
+PRIEST	util	-	T	Mind Control	605:34:0
+PRIEST	util	-	T	Dominate Mind	205364:1:0
+PRIEST	calm	-	L	Levitate	1706:12:0
+PRIEST	calm	-	L	Mind Soothe	453:18:0
+PRIEST	calm	-	L	Resurrection	2006:10:0
+PRIEST	calm	256,257	S	Mass Resurrection	212036:37:0
+DEATHKNIGHT	cd	250	T	Abomination Limb	1263569:27:0
+DEATHKNIGHT	def	-	L	Anti-Magic Shell	48707:14:0
+DEATHKNIGHT	def	250,251,252	T	Anti-Magic Zone	51052:26:0
+DEATHKNIGHT	cd	252	T	Army of the Dead	42650:27:0
+DEATHKNIGHT	stun	250,251,252	T	Asphyxiate	221562:26:0
+DEATHKNIGHT	control	250,251,252	T	Blinding Sleet	207167:10:0
+DEATHKNIGHT	core	250	T	Blood Boil	50842:17:0
+DEATHKNIGHT	cd	251	T	Breath of Sindragosa	1249658:51:0
+DEATHKNIGHT	core	-	L	Chains of Ice	45524:13:0
+DEATHKNIGHT	def	250	T	Consumption	1263824:51:0
+DEATHKNIGHT	cd	250	T	Dancing Rune Weapon	49028:34:0
+DEATHKNIGHT	taunt	-	L	Dark Command	56222:9:0
+DEATHKNIGHT	cd	252	T	Dark Transformation	1233448:32:0
+DEATHKNIGHT	core	-	L	Death Coil	47541:8:0
+DEATHKNIGHT	core	-	L	Death Grip	49576:8:0
+DEATHKNIGHT	def	250,251,252	T	Death Pact	48743:10:0
+DEATHKNIGHT	core	250,251,252	T	Death Strike	49998:10:0
+DEATHKNIGHT	core	-	L	Death and Decay	43265:8:0
+DEATHKNIGHT	move	-	L	Death's Advance	48265:9:0
+DEATHKNIGHT	core	250	S	Death's Caress	195292:23:0
+DEATHKNIGHT	cd	251	T	Empower Rune Weapon	47568:11:0
+DEATHKNIGHT	core	252	S	Festering Strike	85948:10:0:316239
+DEATHKNIGHT	core	251	T	Frost Strike	49143:11:0
+DEATHKNIGHT	cd	251	T	Frostwyrm's Fury	279302:44:0
+DEATHKNIGHT	control	250	T	Gorefiend's Grasp	108199:32:0
+DEATHKNIGHT	core	250	T	Heart Strike	206930:11:0:316239
+DEATHKNIGHT	core	251	T	Howling Blast	49184:11:0
+DEATHKNIGHT	def	250,251,252	T	Icebound Fortitude	48792:38:0
+DEATHKNIGHT	def	-	L	Lichborne	49039:9:0
+DEATHKNIGHT	core	250	T	Marrowrend	195182:11:0
+DEATHKNIGHT	kick	250,251,252	T	Mind Freeze	47528:10:0
+DEATHKNIGHT	core	251	T	Obliterate	49020:14:0:316239
+DEATHKNIGHT	core	252	T	Outbreak	77575:11:0
+DEATHKNIGHT	cd	251	T	Pillar of Frost	51271:27:0
+DEATHKNIGHT	core	-	L	Raise Ally	61999:19:0
+DEATHKNIGHT	cd	250,251	T	Reaper's Mark	439843:71:0
+DEATHKNIGHT	core	-	L	Rune Strike	316239:8:0
+DEATHKNIGHT	core	252	T	Scourge Strike	55090:11:0
+DEATHKNIGHT	core	252	T	Soul Reaper	343294:27:0
+DEATHKNIGHT	def	250	T	Vampiric Blood	55233:11:0
+DEATHKNIGHT	move	250,251,252	T	Wraith Walk	212552:25:0
+DEATHKNIGHT	util	-	T	Raise Dead	46585:12:0
+DEATHKNIGHT	util	-	T	Control Undead	111673:37:0
+DEATHKNIGHT	calm	-	L	Path of Frost	3714:27:0
+DEATHKNIGHT	calm	-	L	Death Gate	50977:10:0
+SHAMAN	cd	262,264	T	Ancestral Swiftness	443454:71:0
+SHAMAN	cd	262	T	Ascendance	114050:51:0
+SHAMAN	cd	263	T	Ascendance	114051:51:0:384352
+SHAMAN	cd	264	T	Ascendance	114052:50:0
+SHAMAN	def	262,263,264	T	Astral Shift	108271:42:0
+SHAMAN	stun	262,263,264	T	Capacitor Totem	192058:26:0
+SHAMAN	heal	262,263,264	T	Chain Heal	1064:21:0
+SHAMAN	core	262,263,264	T	Chain Lightning	188443:24:0
+SHAMAN	cleanse	262,263	T	Cleanse Spirit	51886:26:0
+SHAMAN	cleanse	264	S	Cleanse Spirit	440012:18:0
+SHAMAN	core	263	T	Crash Lightning	187874:11:0
+SHAMAN	cd	263	T	Doom Winds	384352:51:0
+SHAMAN	def	262,263,264	T	Earth Shield	974:10:0
+SHAMAN	core	262	T	Earth Shock	8042:11:0
+SHAMAN	control	262,263,264	T	Earthgrab Totem	51485:26:0:2484
+SHAMAN	click	264	T	Earthliving Weapon	382021:27:0
+SHAMAN	core	262	T	Elemental Blast	117014:11:0
+SHAMAN	move	263	S	Feral Lunge	196884:14:0
+SHAMAN	core	-	L	Flame Shock	470411:3:0
+SHAMAN	click	262,263	T	Flametongue Weapon	318038:11:0
+SHAMAN	core	262,263,264	T	Frost Shock	196840:17:0
+SHAMAN	move	-	L	Ghost Wolf	2645:10:0
+SHAMAN	cleanse	262,263,264	T	Greater Purge	378773:26:0
+SHAMAN	move	262,263,264	T	Gust of Wind	192063:10:0
+SHAMAN	heal	264	T	Healing Rain	73920:34:0
+SHAMAN	heal	262,263,264	T	Healing Stream Totem	5394:10:0
+SHAMAN	direct	-	L	Healing Surge	8004:4:0
+SHAMAN	cd	264	T	Healing Tide Totem	108280:11:0
+SHAMAN	direct	264	S	Healing Wave	77472:10:0:8004
+SHAMAN	control	262,263,264	T	Hex	51514:41:0
+SHAMAN	core	262,264	T	Lava Burst	51505:11:0:73899
+SHAMAN	core	263	T	Lava Lash	60103:11:0
+SHAMAN	core	-	L	Lightning Bolt	188196:1:0
+SHAMAN	click	-	L	Lightning Shield	192106:9:0
+SHAMAN	cd	262,263,264	T	Nature's Swiftness	378081:56:0
+SHAMAN	cleanse	262,263,264	T	Poison Cleansing Totem	383013:56:0
+SHAMAN	core	-	L	Primal Strike	73899:2:0
+SHAMAN	cleanse	262,263,264	T	Purge	370:26:0
+SHAMAN	cleanse	264	S	Purify Spirit	77130:10:0:440012
+SHAMAN	heal	264	T	Riptide	61295:11:0
+SHAMAN	click	-	L	Skyfury	462854:16:0
+SHAMAN	cd	264	T	Spirit Link Totem	98008:51:0
+SHAMAN	move	262,263,264	T	Spirit Walk	58875:44:0
+SHAMAN	cd	262,263,264	T	Spiritwalker's Grace	79206:56:0
+SHAMAN	cd	262	T	Stormkeeper	191634:11:0
+SHAMAN	core	263	S	Stormstrike	17364:10:0:73899
+SHAMAN	cd	263,264	T	Surging Totem	444995:71:0
+SHAMAN	control	262	S	Thunderstorm	51490:30:0
+SHAMAN	def	262,263,264	T	Tremor Totem	8143:56:0
+SHAMAN	heal	264	T	Unleash Life	73685:27:0
+SHAMAN	click	264	S	Water Shield	52127:12:0
+SHAMAN	move	262,263,264	T	Wind Rush Totem	192077:26:0
+SHAMAN	kick	262,263,264	T	Wind Shear	57994:12:0
+SHAMAN	click	263	T	Windfury Weapon	33757:11:0
+SHAMAN	util	-	L	Earthbind Totem	2484:5:0
+SHAMAN	util	-	L	Bloodlust	2825:48:0
+SHAMAN	util	-	L	Heroism	32182:48:0
+SHAMAN	util	-	T	Earth Elemental	198103:37:0
+SHAMAN	util	-	T	Totemic Projection	108287:1:0
+SHAMAN	calm	-	L	Water Walking	546:33:0
+SHAMAN	calm	-	L	Ancestral Spirit	2008:13:0
+SHAMAN	calm	264	S	Ancestral Vision	212048:1:0
+MAGE	def	62,63,64	T	Alter Time	342245:19:0
+MAGE	core	62	S	Arcane Barrage	44425:11:0:319836
+MAGE	core	62	S	Arcane Blast	30451:10:0:116
+MAGE	core	-	L	Arcane Explosion	1449:6:0
+MAGE	click	-	L	Arcane Intellect	1459:8:0
+MAGE	core	62	T	Arcane Missiles	5143:13:0
+MAGE	cd	62	T	Arcane Surge	365350:11:0
+MAGE	def	63	T	Blazing Barrier	235313:10:0
+MAGE	move	-	L	Blink	1953:4:0
+MAGE	core	64	T	Blizzard	190356:12:0
+MAGE	core	64	T	Blizzard	1248829:12:0
+MAGE	cd	64	T	Cold Snap	235219:11:0
+MAGE	cd	63	T	Combustion	190319:29:0
+MAGE	core	-	L	Cone of Cold	120:18:0
+MAGE	kick	-	L	Counterspell	2139:7:0
+MAGE	control	62,63,64	T	Dragon's Breath	31661:27:0
+MAGE	cd	62	T	Evocation	12051:51:0
+MAGE	core	63	T	Fire Blast	108853:32:0:319836
+MAGE	core	-	L	Fire Blast	319836:2:0
+MAGE	core	63	S	Fireball	133:10:0:116
+MAGE	core	64	T	Flurry	44614:19:0
+MAGE	control	-	L	Frost Nova	122:3:0
+MAGE	core	-	L	Frostbolt	116:1:0
+MAGE	core	63,64	T	Frostfire Bolt	431044:71:0:116,133
+MAGE	cd	64	T	Frozen Orb	84714:11:0
+MAGE	def	62,63,64	T	Greater Invisibility	110959:47:0:66
+MAGE	def	64	T	Ice Barrier	11426:11:0
+MAGE	def	62,63,64	T	Ice Block	45438:10:0
+MAGE	def	62,63,64	T	Ice Cold	414658:50:0:45438
+MAGE	core	64	T	Ice Lance	30455:11:0:319836
+MAGE	control	62,63,64	T	Ice Nova	157997:50:0:120
+MAGE	def	-	?	Invisibility	66:0:0
+MAGE	control	62,63,64	T	Mass Polymorph	383121:50:0
+MAGE	cd	63	T	Meteor	153561:11:0
+MAGE	cd	62,63,64	T	Mirror Image	55342:44:0
+MAGE	control	-	L	Polymorph	118:10:0
+MAGE	cd	62	T	Presence of Mind	205025:27:0
+MAGE	def	62	T	Prismatic Barrier	235450:11:0
+MAGE	core	63	T	Pyroblast	11366:12:0
+MAGE	cd	64	T	Ray of Frost	205021:27:0
+MAGE	cleanse	62,63,64	T	Remove Curse	475:26:0
+MAGE	control	62,63,64	T	Ring of Frost	113724:50:0
+MAGE	core	63	T	Scorch	2948:27:0
+MAGE	move	62,63,64	T	Shimmer	212653:26:0:1953
+MAGE	cleanse	62,63,64	T	Spellsteal	30449:26:0
+MAGE	control	62,63,64	T	Supernova	157980:26:0
+MAGE	cd	62	T	Touch of the Magi	321507:27:0
+MAGE	util	-	L	Time Warp	80353:49:0
+MAGE	util	-	T	Mass Invisibility	414664:1:0
+MAGE	calm	-	L	Slow Fall	130:9:0
+MAGE	calm	-	L	Conjure Refreshment	190336:5:0
+WARLOCK	core	265	T	Agony	980:11:0
+WARLOCK	control	265,266,267	T	Banish	710:46:0
+WARLOCK	move	265,266,267	T	Burning Rush	111400:10:0
+WARLOCK	core	266	T	Call Dreadstalkers	104316:11:0
+WARLOCK	core	267	T	Chaos Bolt	116858:11:0
+WARLOCK	core	267	T	Conflagrate	17962:11:0
+WARLOCK	core	-	L	Corruption	172:2:0
+WARLOCK	click	-	L	Create Healthstone	6201:7:0
+WARLOCK	core	265,266,267	T	Curse of Exhaustion	334275:12:0
+WARLOCK	core	265,266,267	T	Curse of Tongues	1714:34:0
+WARLOCK	cd	265	T	Dark Harvest	1257052:27:0
+WARLOCK	def	265,266,267	T	Dark Pact	108416:26:0
+WARLOCK	core	266	T	Demonbolt	264178:11:0
+WARLOCK	click	265,266,267	T	Demonic Circle	48018:41:0
+WARLOCK	move	265,266,267	T	Demonic Circle: Teleport	48020:41:0
+WARLOCK	core	-	L	Drain Life	234153:9:0
+WARLOCK	control	-	L	Fear	5782:5:0
+WARLOCK	cd	265,266,267	T	Fel Domination	333889:10:0
+WARLOCK	core	266	T	Hand of Gul'dan	105174:11:0:172
+WARLOCK	core	265	T	Haunt	48181:11:0
+WARLOCK	core	267	T	Havoc	80240:11:0
+WARLOCK	control	265,266,267	T	Howl of Terror	5484:56:0
+WARLOCK	core	267	S	Immolate	348:10:0:172
+WARLOCK	core	267	S	Incinerate	29722:10:0:686
+WARLOCK	cd	265,267	T	Malevolence	442726:71:0
+WARLOCK	control	265,266,267	T	Mortal Coil	6789:10:0
+WARLOCK	core	266	T	Power Siphon	264130:11:0
+WARLOCK	core	-	L	Shadow Bolt	686:1:0
+WARLOCK	core	267	T	Shadowburn	17877:27:0
+WARLOCK	stun	265,266,267	T	Shadowfury	30283:56:0
+WARLOCK	core	267	T	Soul Fire	6353:51:0
+WARLOCK	cd	265,266,267	T	Soulburn	385899:56:0
+WARLOCK	click	-	L	Soulstone	20707:14:0
+WARLOCK	cd	265	T	Summon Darkglare	205180:27:0
+WARLOCK	cd	266	T	Summon Demonic Tyrant	265187:27:0
+WARLOCK	cd	267	T	Summon Infernal	1122:27:0
+WARLOCK	def	-	L	Unending Resolve	104773:4:0
+WARLOCK	core	265	T	Unstable Affliction	1259790:11:0
+WARLOCK	core	265,267	T	Wither	445468:71:0
+WARLOCK	util	-	T	Demonic Gateway	111771:49:0
+WARLOCK	util	-	T	Blight of Tongues	1271802:1:0
+WARLOCK	util	-	L	Curse of Weakness	702:6:0
+WARLOCK	calm	-	L	Subjugate Demon	1098:21:0
+WARLOCK	util	-	L	Command Demon	119898:29:0
+WARLOCK	calm	-	L	Create Soulwell	29893:47:0
+WARLOCK	calm	-	L	Ritual of Summoning	698:33:0
+WARLOCK	calm	-	L	Unending Breath	5697:18:0
+MONK	cd	268	T	Black Ox Brew	115399:27:0
+MONK	core	-	L	Blackout Kick	100784:2:0
+MONK	core	268	T	Blackout Kick	205523:11:0:100784
+MONK	core	268	T	Breath of Fire	115181:29:0
+MONK	def	268	T	Celestial Brew	322507:27:0
+MONK	cd	270	T	Celestial Conduit	443028:71:0
+MONK	def	268	T	Celestial Infusion	1241059:27:0
+MONK	move	268,269,270	T	Chi Torpedo	115008:26:0:109132
+MONK	core	-	L	Crackling Jade Lightning	117952:5:0
+MONK	cleanse	270	S	Detox	115450:10:0
+MONK	cleanse	268,269	T	Detox	218164:10:0
+MONK	core	268,269,270	T	Disable	116095:34:0
+MONK	heal	270	T	Enveloping Mist	124682:11:0
+MONK	heal	-	L	Expel Harm	322101:8:0
+MONK	cd	268	T	Exploding Keg	325153:51:0
+MONK	core	269	T	Fists of Fury	113656:12:0
+MONK	move	269	S	Flying Serpent Kick	101545:21:0
+MONK	def	268,269,270	T	Fortifying Brew	115203:28:0
+MONK	cd	270	T	Invoke Chi-Ji, the Red Crane	325197:27:0
+MONK	cd	268	T	Invoke Niuzao, the Black Ox	132578:51:0
+MONK	cd	269	T	Invoke Xuen, the White Tiger	123904:71:0
+MONK	cd	270	T	Invoke Yu'lon, the Jade Serpent	322118:27:0
+MONK	core	268	T	Keg Smash	121253:11:0
+MONK	stun	-	L	Leg Sweep	119381:6:0
+MONK	def	270	T	Life Cocoon	116849:11:0
+MONK	cd	270	T	Mana Tea	115294:11:0
+MONK	control	268,269,270	T	Paralysis	115078:22:0
+MONK	taunt	-	L	Provoke	115546:9:0
+MONK	def	268	T	Purifying Brew	119582:23:0
+MONK	heal	270	S	Renewing Mist	115151:10:0
+MONK	cd	270	T	Restoral	388615:11:0
+MONK	cd	270	T	Revival	115310:11:0
+MONK	control	268,269,270	T	Ring of Peace	116844:26:0
+MONK	core	269,270	T	Rising Sun Kick	107428:10:0
+MONK	move	-	L	Roll	109132:3:0
+MONK	core	270	T	Rushing Wind Kick	467307:51:0:107428
+MONK	heal	270	T	Sheilun's Gift	399491:51:0:116670
+MONK	move	269	T	Slicing Winds	1217413:51:0:101545
+MONK	control	268,269,270	T	Song of Chi-Ji	198898:26:0
+MONK	heal	268,269,270	T	Soothing Mist	115175:10:0
+MONK	kick	268,269	T	Spear Hand Strike	116705:18:0
+MONK	core	-	L	Spinning Crane Kick	101546:7:0
+MONK	core	268	S	Spinning Crane Kick	322729:10:0:101546
+MONK	core	269	T	Strike of the Windlord	392983:27:0
+MONK	cd	270	T	Thunder Focus Tea	116680:11:0
+MONK	core	-	L	Tiger Palm	100780:1:0
+MONK	move	268,269,270	T	Tiger's Lust	116841:10:0
+MONK	core	-	L	Touch of Death	322109:10:0
+MONK	def	269	S	Touch of Karma	122470:29:0
+MONK	move	268,269,270	T	Transcendence: Transfer	119996:32:0
+MONK	move	268,269,270	T	Transcendence: Transfer	434766:56:0:119996
+MONK	heal	-	L	Vivify	116670:4:0
+MONK	cd	269	T	Zenith	1249625:27:0
+MONK	util	-	T	Transcendence	101643:32:0
+MONK	util	268	T	Summon Black Ox Statue	115315:1:0
+MONK	util	270	T	Summon Jade Serpent Statue	115313:1:0
+MONK	calm	-	L	Resuscitate	115178:13:0
+MONK	calm	270	S	Reawaken	212051:47:0
+DRUID	def	-	L	Barkskin	22812:10:0
+DRUID	cd	104	T	Berserk	50334:11:0
+DRUID	cd	103	T	Berserk	106951:27:0
+DRUID	cd	104	T	Bristling Fur	155835:27:0
+DRUID	cd	102	T	Celestial Alignment	194223:27:0
+DRUID	cd	102,103,104,105	T	Convoke the Spirits	391528:51:0
+DRUID	control	102,103,104,105	T	Cyclone	33786:48:0
+DRUID	move	-	L	Dash	1850:6:0
+DRUID	control	-	L	Entangling Roots	339:4:0
+DRUID	cd	103	T	Feral Frenzy	274837:51:0
+DRUID	core	-	L	Ferocious Bite	22568:7:0
+DRUID	cd	103	T	Frantic Frenzy	1243807:51:0:274837
+DRUID	def	102,103,104,105	T	Frenzied Regeneration	22842:21:0
+DRUID	taunt	-	L	Growl	6795:9:0
+DRUID	cd	102,103,104,105	T	Heart of the Wild	1261867:56:0
+DRUID	control	102,103,104,105	T	Hibernate	2637:38:0
+DRUID	control	102,103,104,105	T	Incapacitating Roar	99:56:0
+DRUID	cd	103	T	Incarnation: Avatar of Ashamane	102543:51:0:106951
+DRUID	cd	102	T	Incarnation: Chosen of Elune	102560:51:0:194223
+DRUID	cd	104	T	Incarnation: Guardian of Ursoc	102558:51:0:50334
+DRUID	cd	105	T	Incarnation: Tree of Life	33891:51:0
+DRUID	cd	102,103,104,105	T	Innervate	29166:56:0
+DRUID	def	105	T	Ironbark	102342:27:0
+DRUID	def	102,103,104,105	T	Ironfur	192081:18:0
+DRUID	heal	105	T	Lifebloom	33763:21:0
+DRUID	cd	104	T	Lunar Beam	204066:27:0
+DRUID	stun	102,103,104,105	T	Maim	22570:28:0
+DRUID	core	-	L	Mangle	33917:8:0
+DRUID	click	-	L	Mark of the Wild	1126:9:0
+DRUID	control	102,103,104,105	T	Mass Entanglement	102359:26:0
+DRUID	core	104	T	Maul	6807:11:0
+DRUID	stun	102,103,104,105	T	Mighty Bash	5211:56:0
+DRUID	core	-	L	Moonfire	8921:2:0
+DRUID	cleanse	105	S	Nature's Cure	88423:10:0:440015
+DRUID	cd	105	T	Nature's Swiftness	132158:11:0
+DRUID	core	102,103,104,105	T	Rake	1822:10:0
+DRUID	core	-	L	Rebirth	20484:19:0
+DRUID	direct	-	L	Regrowth	8936:3:0
+DRUID	heal	102,103,104,105	T	Rejuvenation	774:10:0
+DRUID	cleanse	102,103,104	T	Remove Corruption	2782:10:0
+DRUID	cleanse	105	S	Remove Corruption	440015:10:0
+DRUID	core	102,103,104,105	T	Rip	1079:21:0
+DRUID	core	-	L	Shred	5221:5:0
+DRUID	kick	103,104	T	Skull Bash	106839:26:0
+DRUID	kick	102	T	Solar Beam	78675:11:0
+DRUID	cleanse	102,103,104,105	T	Soothe	2908:41:0
+DRUID	move	102,103,104,105	T	Stampeding Roar	106898:43:0
+DRUID	core	102	T	Starfire	194153:10:0
+DRUID	core	103,104,105	T	Starfire	197628:10:0
+DRUID	core	102	T	Starsurge	78674:12:0
+DRUID	core	103,104,105	T	Starsurge	197626:10:0
+DRUID	core	102,103,104,105	T	Sunfire	93402:23:0
+DRUID	def	103,104	T	Survival Instincts	61336:32:0
+DRUID	heal	105	T	Swiftmend	18562:11:0
+DRUID	core	102,103,104,105	T	Swipe	213764:10:0
+DRUID	core	-	L	Thrash	77758:11:0
+DRUID	move	102,103,104,105	T	Tiger Dash	252216:26:0:1850
+DRUID	cd	103	T	Tiger's Fury	5217:11:0
+DRUID	cd	105	T	Tranquility	740:37:0
+DRUID	move	-	L	Travel Form	783:10:0
+DRUID	control	102,103,104,105	T	Typhoon	132469:28:0
+DRUID	control	102,103,104,105	T	Ursol's Vortex	102793:28:0
+DRUID	move	102,103,104,105	T	Wild Charge	102401:26:0
+DRUID	heal	102,103,104,105	T	Wild Growth	48438:34:0
+DRUID	core	-	L	Wrath	5176:1:0
+DRUID	core	102	S	Wrath	190984:10:0:5176
+DRUID	util	-	T	Symbiotic Relationship	474750:1:0
+DRUID	calm	-	L	Revive	50769:13:0
+DRUID	calm	105	S	Revitalize	212040:47:0
+DEMONHUNTER	core	577	S	Blade Dance	188499:14:0
+DEMONHUNTER	def	577,1480	S	Blur	198589:18:0
+DEMONHUNTER	stun	577,581	T	Chaos Nova	179057:10:0
+DEMONHUNTER	core	577	S	Chaos Strike	162794:10:0:344862
+DEMONHUNTER	core	-	?	Chaos Strike	344862:0:0
+DEMONHUNTER	core	1480	S	Consume	473662:10:0:344859
+DEMONHUNTER	cleanse	577,581,1480	T	Consume Magic	278326:17:0
+DEMONHUNTER	def	577,581,1480	T	Darkness	196718:56:0
+DEMONHUNTER	def	581	S	Demon Spikes	203720:10:0
+DEMONHUNTER	core	577	S	Demon's Bite	162243:10:0:344859
+DEMONHUNTER	core	-	?	Demon's Bite	344859:0:0
+DEMONHUNTER	kick	-	L	Disrupt	183752:19:0
+DEMONHUNTER	cd	577	T	Essence Break	258860:51:0
+DEMONHUNTER	cd	577	T	Eye Beam	198013:11:0
+DEMONHUNTER	cd	581	T	Fel Devastation	212084:11:0
+DEMONHUNTER	move	577	S	Fel Rush	195072:10:0:344865
+DEMONHUNTER	move	-	?	Fel Rush	344865:0:0
+DEMONHUNTER	move	577,581	T	Felblade	232893:10:0
+DEMONHUNTER	def	581	T	Fiery Brand	204021:11:0
+DEMONHUNTER	core	581	S	Fracture	263642:10:0:344859
+DEMONHUNTER	core	-	L	Immolation Aura	258920:11:0
+DEMONHUNTER	control	577,581,1480	T	Imprison	217832:34:0
+DEMONHUNTER	move	581	S	Infernal Strike	189110:10:0:344865
+DEMONHUNTER	cd	581	S	Metamorphosis	187827:20:0:191427
+DEMONHUNTER	cd	-	L	Metamorphosis	191427:20:0
+DEMONHUNTER	core	1480	S	Reap	1226019:10:0:344862
+DEMONHUNTER	move	1480	S	Shift	1234796:10:0:344865
+DEMONHUNTER	control	581	S	Sigil of Chains	202138:35:0
+DEMONHUNTER	core	581	S	Sigil of Flame	204596:10:0
+DEMONHUNTER	control	577,581,1480	T	Sigil of Misery	207684:10:0
+DEMONHUNTER	control	581	T	Sigil of Silence	202137:39:0:207684
+DEMONHUNTER	cd	581	T	Soul Carver	207407:51:0
+DEMONHUNTER	core	581	S	Soul Cleave	228477:10:0:344862
+DEMONHUNTER	core	581	T	Spirit Bomb	247454:11:0
+DEMONHUNTER	cd	577	T	The Hunt	370965:48:0
+DEMONHUNTER	cd	1480	T	The Hunt	1246167:48:0
+DEMONHUNTER	core	-	L	Throw Glaive	185123:12:0
+DEMONHUNTER	core	581	S	Throw Glaive	204157:10:0:185123
+DEMONHUNTER	taunt	-	L	Torment	185245:9:0
+DEMONHUNTER	move	577,581,1480	T	Vengeful Retreat	198793:10:0
+DEMONHUNTER	cd	1480	S	Void Metamorphosis	1217605:10:0:191427
+DEMONHUNTER	stun	1480	T	Void Nova	1234195:10:0
+DEMONHUNTER	core	1480	T	Void Ray	473728:11:0
+DEMONHUNTER	move	1480	T	Voidblade	1245412:10:0
+DEMONHUNTER	calm	-	L	Spectral Sight	188501:1:0
+DEMONHUNTER	calm	1480	S	Spectral Sight	1251417:1:0:188501
+EVOKER	core	-	?	Azure Strike	362969:0:0
+EVOKER	click	-	L	Blessing of the Bronze	364342:30:0
+EVOKER	def	1473	T	Blistering Scales	360827:27:0
+EVOKER	cd	1473	T	Breath of Eons	403631:11:0:357210
+EVOKER	cleanse	1467,1468,1473	T	Cauterizing Flame	374251:59:0
+EVOKER	cd	-	?	Deep Breath	357210:0:0
+EVOKER	core	-	?	Disintegrate	356995:0:0
+EVOKER	cd	1467	T	Dragonrage	375087:11:0
+EVOKER	heal	1468	T	Dream Breath	355936:11:0
+EVOKER	cd	1468	T	Dream Flight	359816:27:0
+EVOKER	cd	1473	T	Ebon Might	395152:11:0
+EVOKER	heal	1468	T	Echo	364343:11:0
+EVOKER	heal	-	?	Emerald Blossom	355913:0:0
+EVOKER	core	1473	T	Eruption	395160:11:0:356995
+EVOKER	core	1467	T	Eternity Surge	359073:11:0
+EVOKER	cleanse	1467,1468,1473	T	Expunge	365585:10:0
+EVOKER	core	-	?	Fire Breath	357208:0:0
+EVOKER	move	-	?	Hover	358267:0:0
+EVOKER	control	1467,1468,1473	T	Landslide	358385:10:0
+EVOKER	core	-	?	Living Flame	361469:0:0
+EVOKER	cleanse	1468	S	Naturalize	360823:10:0:365585
+EVOKER	def	1467,1468,1473	T	Obsidian Scales	363916:60:0
+EVOKER	core	1473	T	Prescience	409311:27:0
+EVOKER	kick	1467,1473	T	Quell	351338:11:0
+EVOKER	core	1467,1468,1473	T	Rescue	370665:56:0
+EVOKER	heal	1468	T	Reversion	366155:11:0
+EVOKER	cd	1468	T	Rewind	363534:11:0
+EVOKER	control	1467,1468,1473	T	Sleep Walk	360806:60:0
+EVOKER	cd	1467,1468,1473	T	Spatial Paradox	406732:56:0
+EVOKER	cd	1468	T	Stasis	370537:27:0
+EVOKER	control	-	?	Tail Swipe	368970:0:0
+EVOKER	def	1468	T	Temporal Anomaly	373861:27:0
+EVOKER	def	1468	T	Temporal Barrier	1291636:27:0:373861
+EVOKER	def	1468	T	Time Dilation	357170:11:0
+EVOKER	cd	1473	T	Time Skip	404977:51:0
+EVOKER	cd	1467,1468,1473	T	Time Spiral	374968:56:0
+EVOKER	cd	1467,1468,1473	T	Tip the Scales	370553:26:0
+EVOKER	core	1473	T	Upheaval	396286:11:0
+EVOKER	heal	1467,1468,1473	T	Verdant Embrace	360995:10:0
+EVOKER	cd	1467,1468,1473	T	Zephyr	374227:56:0
+EVOKER	util	-	L	Fury of the Aspects	390386:48:0
+EVOKER	util	-	T	Oppressing Roar	372048:60:0
+EVOKER	util	-	T	Source of Magic	369459:1:0
+EVOKER	calm	-	L	Return	361227:12:0
+EVOKER	calm	1468	S	Mass Return	361178:38:0
+Forever	WARRIOR	1:NONE	3:NONE	2:NONE
+Forever	PALADIN	3:NONE	1:NONE	2:NONE
+Forever	HUNTER	1:NONE	3:NONE	2:NONE
+Forever	ROGUE	2:NONE	1:NONE	3:NONE
+Forever	PRIEST	1:NONE	2:NONE	3:NONE
+Forever	SHAMAN	1:NONE	3:NONE	2:NONE
+Forever	MAGE	2:NONE	3:NONE	1:NONE
+Forever	WARLOCK	3:NONE	1:NONE	2:NONE
+Forever	DRUID	2:NONE	3:NONE	1:NONE
+WARRIOR	click	-	L	Battle Shout	6673:1:1	5242:12:2	6192:22:3	11549:32:4	11550:42:5	11551:52:6	25289:60:7
+WARRIOR	def	-	L	Berserker Rage	18499:30:0
+WARRIOR	cd	-	L	Bloodrage	2687:10:0
+WARRIOR	core	2	T	Bloodthirst	23881:40:1	23892:48:2	23893:54:3	23894:60:4
+WARRIOR	taunt	-	L	Challenging Shout	1161:26:0
+WARRIOR	move	-	L	Charge	100:4:1	6178:26:2	11578:46:3
+WARRIOR	core	-	L	Cleave	845:20:1	7369:30:2	11608:40:3	11609:50:4	20569:60:5
+WARRIOR	stun	3	T	Concussion Blow	12809:30:0
+WARRIOR	cd	2	T	Death Wish	12328:30:0
+WARRIOR	core	-	L	Demoralizing Shout	1160:14:1	6190:24:2	11554:34:3	11555:44:4	11556:54:5
+WARRIOR	core	-	L	Disarm	676:18:0
+WARRIOR	core	-	L	Execute	5308:24:1	20658:32:2	20660:40:3	20661:48:4	20662:56:5
+WARRIOR	core	-	L	Hamstring	1715:8:1	7372:32:2	7373:54:3
+WARRIOR	core	-	L	Heroic Strike	78:1:1	284:8:2	285:16:3	1608:24:4	11564:32:5	11565:40:6	11566:48:7	11567:56:8	25286:60:9
+WARRIOR	move	-	L	Intercept	20252:30:1	20616:42:2	20617:52:3
+WARRIOR	control	-	L	Intimidating Shout	5246:22:0
+WARRIOR	def	3	T	Last Stand	12975:20:0
+WARRIOR	taunt	-	L	Mocking Blow	694:16:1	7400:26:2	7402:36:3	20559:46:4	20560:56:5
+WARRIOR	core	1	T	Mortal Strike	12294:40:1	21551:48:2	21552:54:3	21553:60:4
+WARRIOR	core	-	L	Overpower	7384:12:1	7887:28:2	11584:44:3	11585:60:4
+WARRIOR	kick	-	L	Pummel	6552:38:1	6554:58:2
+WARRIOR	cd	2	T	Reckless Swings	1329555:25:0
+WARRIOR	cd	-	L	Recklessness	1719:50:0
+WARRIOR	core	-	L	Rend	772:4:1	6546:10:2	6547:20:3	6548:30:4	11572:40:5	11573:50:6	11574:60:7
+WARRIOR	def	-	L	Retaliation	20230:20:0
+WARRIOR	core	-	L	Revenge	6572:14:1	6574:24:2	7379:34:3	11600:44:4	11601:54:5	25288:60:6
+WARRIOR	kick	-	L	Shield Bash	72:12:1	1671:32:2	1672:52:3
+WARRIOR	def	-	L	Shield Block	2565:16:0
+WARRIOR	core	3	T	Shield Slam	23922:40:1	23923:48:2	23924:54:3	23925:60:4
+WARRIOR	def	-	L	Shield Wall	871:28:0
+WARRIOR	core	-	L	Slam	1240193:20:1	1464:30:2	8820:38:3	11604:46:4	11605:54:5
+WARRIOR	core	1	T	Spearing Strike	1310222:25:0
+WARRIOR	core	-	L	Sunder Armor	7386:10:1	7405:22:2	8380:34:3	11596:46:4	11597:58:5
+WARRIOR	cd	1	T	Sweeping Strikes	12292:30:0
+WARRIOR	taunt	-	L	Taunt	355:10:0
+WARRIOR	core	-	L	Thunder Clap	6343:6:1	8198:18:2	8204:28:3	8205:38:4	11580:48:5	11581:58:6
+WARRIOR	heal	-	L	Victory Rush	402927:20:0
+WARRIOR	core	-	L	Whirlwind	1680:36:0
+WARRIOR	util	-	L	Piercing Howl	12323:20:0
+PALADIN	core	-	L	Blessing of Freedom	1044:18:0
+PALADIN	click	-	L	Blessing of Kings	20217:20:0
+PALADIN	click	-	L	Blessing of Might	19740:4:1	19834:12:2	19835:22:3	19836:32:4	19837:42:5	19838:52:6	25291:60:7
+PALADIN	def	-	L	Blessing of Protection	1022:10:1	5599:24:2	10278:38:3
+PALADIN	def	-	L	Blessing of Sacrifice	6940:46:1	20729:54:2
+PALADIN	click	-	L	Blessing of Wisdom	19742:14:1	19850:24:2	19852:34:3	19853:44:4	19854:54:5	25290:60:6
+PALADIN	cleanse	-	L	Cleanse	4987:42:0
+PALADIN	click	-	L	Concentration Aura	19746:22:0
+PALADIN	core	-	L	Consecration	26573:20:1	20116:30:2	20922:40:3	20923:50:4	20924:60:5
+PALADIN	click	-	L	Devotion Aura	465:1:1	10290:10:2	643:20:3	10291:30:4	1032:40:5	10292:50:6	10293:60:7
+PALADIN	cd	1	T	Divine Favor	20216:20:0
+PALADIN	def	-	L	Divine Protection	498:6:1	5573:18:2
+PALADIN	def	-	L	Divine Shield	642:34:1	1020:50:2
+PALADIN	core	-	L	Exorcism	879:20:1	5614:28:2	5615:36:3	10312:44:4	10313:52:5	10314:60:6
+PALADIN	direct	-	L	Flash of Light	19750:20:1	19939:26:2	19940:34:3	19941:42:4	19942:50:5	19943:58:6
+PALADIN	stun	-	L	Hammer of Justice	853:8:1	5588:24:2	5589:40:3	10308:54:4
+PALADIN	core	-	L	Hammer of Wrath	24275:44:1	24274:52:2	24239:60:3
+PALADIN	core	-	L	Hammer of the Righteous	407632:40:0
+PALADIN	direct	-	L	Holy Light	635:1:1	639:6:2	647:14:3	1026:22:4	1042:30:5	3472:38:6	10328:46:7	10329:54:8	25292:60:9
+PALADIN	def	2	T	Holy Shield	20925:30:1	20927:40:2	20928:50:3	1239570:60:4
+PALADIN	core	1	T	Holy Shock	1311606:30:1	20473:40:2	20929:48:3	20930:56:4
+PALADIN	core	-	L	Holy Strike	679:6:1	678:12:2	1866:20:3	680:28:4	2495:36:5	5569:44:6	10332:52:7	10333:60:8
+PALADIN	core	-	L	Judgement	20271:4:0
+PALADIN	def	-	L	Lay on Hands	633:10:1	2800:30:2	10310:50:3
+PALADIN	cd	1	T	Light's Vigil	1310911:40:1	1311590:50:2	1311595:60:3
+PALADIN	cd	1	T	Oath of Light	1328548:25:0
+PALADIN	cleanse	-	L	Purify	1152:8:0
+PALADIN	control	3	T	Repentance	20066:30:0
+PALADIN	cd	2	T	Swift Judgement	1310994:25:0
+PALADIN	def	2	T	Templar's Bulwark	1311015:20:0
+PALADIN	control	-	L	Turn Undead	2878:24:1	5627:38:2	10326:52:3
+PALADIN	cd	-	L	Voice of Truth	1310897:20:0
+PALADIN	util	-	L	Seal of Justice	20164:22:0
+PALADIN	util	-	L	Holy Wrath	2812:50:1	10318:60:2
+PALADIN	util	-	L	Righteous Fury	25780:10:0
+PALADIN	calm	-	L	Redemption	7328:12:1	10322:24:2	10324:36:3	20772:48:4	20773:60:5
+HUNTER	core	-	L	Aimed Shot	19434:20:1	20900:28:2	20901:36:3	20902:44:4	20903:52:5	20904:60:6
+HUNTER	core	-	L	Arcane Shot	3044:6:1	14281:12:2	14282:20:3	14283:28:4	14284:36:5	14285:44:6	14286:52:7	14287:60:8
+HUNTER	move	-	L	Aspect of the Cheetah	5118:20:0
+HUNTER	click	-	L	Aspect of the Hawk	13165:10:1	14318:18:2	14319:28:3	14320:38:4	14321:48:5	14322:58:6	25296:60:7
+HUNTER	click	-	L	Aspect of the Monkey	13163:4:0
+HUNTER	cd	1	T	Bestial Wrath	19574:40:0
+HUNTER	core	-	L	Black Arrow	3674:50:1	14296:60:2
+HUNTER	core	-	L	Concussive Shot	5116:8:0
+HUNTER	core	3	T	Counterattack	19306:30:1	1242634:30:2	20909:42:3	20910:54:4
+HUNTER	def	3	T	Deterrence	19263:20:0
+HUNTER	def	-	L	Feign Death	5384:30:0
+HUNTER	control	-	L	Freezing Trap	1499:20:1	14310:40:2	14311:60:3
+HUNTER	click	-	L	Heart of the Lion	409580:1:0
+HUNTER	core	-	L	Hunter's Mark	1130:6:1	14323:22:2	14324:40:3	14325:58:4
+HUNTER	stun	1	T	Intimidation	19577:30:0
+HUNTER	core	-	L	Mend Pet	136:12:1	3111:20:2	3661:28:3	3662:36:4	13542:44:5	13543:52:6	13544:60:7
+HUNTER	core	-	L	Mongoose Bite	1495:16:1	14269:30:2	14270:44:3	14271:58:4
+HUNTER	core	-	L	Multi-Shot	2643:18:0
+HUNTER	cd	-	L	Rapid Fire	3045:26:0
+HUNTER	core	-	L	Raptor Strike	2973:1:1	14260:8:2	14261:16:3	14262:24:4	14263:32:5	14264:40:6	14265:48:7	14266:56:8
+HUNTER	control	-	L	Scare Beast	1513:14:1	14326:30:2	14327:46:3
+HUNTER	control	2	T	Scatter Shot	19503:30:0
+HUNTER	core	-	L	Serpent Sting	1978:4:1	13549:10:2	13550:18:3	13551:26:4	13552:34:5	13553:42:6	13554:50:7	13555:58:8	25295:60:9
+HUNTER	core	2	T	Sniper Shot	1310687:40:1	1310785:48:2	1310786:58:3
+HUNTER	move	3	T	Strider Kick	1317257:30:0
+HUNTER	core	1	T	Summon Hawk	1293241:25:1	1293525:36:2	1293526:48:3	1293527:60:4
+HUNTER	cleanse	-	L	Tranquilizing Shot	19801:60:0
+HUNTER	click	2	T	Trueshot Aura	1299346:25:1	1299348:32:2	19506:40:3	20905:50:4	20906:60:5
+HUNTER	core	-	L	Wing Clip	2974:12:1	14267:38:2	14268:60:3
+HUNTER	util	-	L	Frost Trap	13809:28:0
+HUNTER	util	-	L	Explosive Trap	13813:34:1	14316:44:2	14317:54:3
+HUNTER	util	-	L	Immolation Trap	13795:16:1	14302:26:2	14303:36:3	14304:46:4	14305:56:5
+HUNTER	util	-	L	Disengage	781:20:1	14272:34:2	14273:48:3
+HUNTER	util	-	L	Flare	1543:32:0
+HUNTER	util	-	L	Distracting Shot	20736:12:1	14274:20:2	15629:30:3	15630:40:4	15631:50:5	15632:60:6
+HUNTER	util	-	L	Viper Sting	3034:36:1	14279:46:2	14280:56:3
+HUNTER	util	-	L	Scorpid Sting	3043:22:0
+HUNTER	util	-	L	Volley	1510:40:1	14294:50:2	14295:58:3
+HUNTER	calm	-	L	Call Pet	883:10:0
+HUNTER	util	-	L	Revive Pet	982:10:0
+ROGUE	cd	2	T	Adrenaline Rush	13750:40:0
+ROGUE	core	-	L	Backstab	53:4:1	2589:12:2	2590:20:3	2591:28:4	8721:36:5	11279:44:6	11280:52:7	11281:60:8	25300:60:9
+ROGUE	cd	2	T	Blade Flurry	13877:30:0
+ROGUE	control	-	L	Blind	2094:34:0
+ROGUE	stun	-	L	Cheap Shot	1833:26:0
+ROGUE	cd	1	T	Cold Blood	14177:25:0
+ROGUE	core	3	T	Death Mark	1316709:40:1	1325756:48:2	1325757:56:3	1325758:60:4
+ROGUE	def	-	L	Evasion	5277:8:0
+ROGUE	core	-	L	Eviscerate	2098:1:1	6760:8:2	6761:16:3	6762:24:4	8623:32:5	8624:40:6	11299:48:7	11300:56:8	31016:60:9
+ROGUE	core	-	L	Expose Armor	8647:14:1	8649:26:2	8650:36:3	11197:46:4	11198:56:5
+ROGUE	core	-	L	Feint	1966:16:1	6768:28:2	8637:40:3	11303:52:4	25302:60:5
+ROGUE	core	3	T	Ghostly Strike	14278:25:0
+ROGUE	control	-	L	Gouge	1776:6:1	1777:18:2	8629:32:3	11285:46:4	11286:60:5
+ROGUE	core	3	T	Hemorrhage	16511:30:0
+ROGUE	kick	-	L	Kick	1766:12:1	1767:26:2	1768:42:3	1769:58:4
+ROGUE	stun	-	L	Kidney Shot	408:30:1	8643:50:2
+ROGUE	core	1	T	Mutilate	399956:40:1	1241582:50:2	1241584:60:3
+ROGUE	cd	3	T	Premeditation	14183:20:0
+ROGUE	cd	3	T	Preparation	14185:30:0
+ROGUE	core	-	L	Redirect	438040:1:0
+ROGUE	core	2	T	Riposte	14251:20:0
+ROGUE	core	-	L	Rupture	1943:20:1	8639:28:2	8640:36:3	11273:44:4	11274:52:5	11275:60:6
+ROGUE	core	-	L	Shank	1329283:24:1	1329549:44:2
+ROGUE	core	-	L	Sinister Strike	1752:1:1	1757:6:2	1758:14:3	1759:22:4	1760:30:5	8621:38:6	11293:46:7	11294:54:8
+ROGUE	core	-	L	Slice and Dice	5171:10:1	6774:42:2
+ROGUE	move	-	L	Sprint	2983:10:1	8696:34:2	11305:58:3
+ROGUE	core	-	L	Stealth	1784:1:1	1785:20:2	1786:40:3	1787:60:4
+ROGUE	def	-	L	Vanish	1856:22:1	1857:42:2
+ROGUE	util	-	L	Sap	6770:10:1	2070:28:2	11297:48:3
+ROGUE	util	-	L	Ambush	8676:18:1	8724:26:2	8725:34:3	11267:42:4	11268:50:5	11269:58:6
+ROGUE	util	-	L	Garrote	703:14:1	8631:22:2	8632:30:3	8633:38:4	11289:46:5	11290:54:6
+ROGUE	util	-	L	Distract	1725:22:0
+PRIEST	cleanse	-	L	Abolish Disease	552:32:0
+PRIEST	control	-	L	Chastise	1277331:20:1	1277332:30:2	1277333:40:3	1277334:50:4	1277335:60:5
+PRIEST	control	-	L	Confounding Flash	1277455:10:0
+PRIEST	def	-	L	Contingency Plan	1277462:20:1	1277634:30:2	1277638:40:3	1277639:50:4	1277640:60:5
+PRIEST	cleanse	-	L	Cure Disease	528:14:0
+PRIEST	heal	-	L	Desperate Prayer	13908:10:1	19236:18:2	19238:26:3	19240:34:4	19241:42:5	19242:50:6	19243:58:7
+PRIEST	cleanse	-	L	Dispel Magic	527:18:1	988:36:2
+PRIEST	heal	-	L	Divine Grace	1277370:10:1	1277371:18:2	1277372:26:3	1277374:34:4	1277376:42:5	1277377:50:6	1277378:58:7
+PRIEST	click	-	L	Divine Spirit	14752:30:1	14818:40:2	14819:50:3	27841:60:4
+PRIEST	def	-	L	Elune's Grace	2651:20:0
+PRIEST	def	-	L	Fade	586:8:1	9578:20:2	9579:30:3	9592:40:4	10941:50:5	10942:60:6
+PRIEST	click	-	L	Fear Ward	6346:20:0
+PRIEST	direct	-	L	Flash Heal	2061:20:1	9472:26:2	9473:32:3	9474:38:4	10915:44:5	10916:50:6	10917:56:7
+PRIEST	direct	-	L	Greater Heal	2060:40:1	10963:46:2	10964:52:3	10965:58:4	25314:60:5
+PRIEST	direct	-	L	Heal	2054:16:1	2055:22:2	6063:28:3	6064:34:4
+PRIEST	core	-	L	Holy Fire	14914:20:1	15262:24:2	15263:30:3	15264:36:4	15265:42:5	15266:48:6	15267:54:7	15261:60:8
+PRIEST	click	-	L	Inner Fire	588:12:1	7128:20:2	602:30:3	1006:40:4	10951:50:5	10952:60:6
+PRIEST	cd	1	T	Inner Focus	14751:20:0
+PRIEST	direct	-	L	Lesser Heal	2050:1:1	2052:4:2	2053:10:3
+PRIEST	core	-	L	Mind Blast	8092:10:1	8102:16:2	8103:22:3	8104:28:4	8105:34:5	8106:40:6	10945:46:7	10946:52:8	10947:58:9
+PRIEST	core	3	T	Mind Flay	15407:20:1	17311:28:2	17312:36:3	17313:44:4	17314:52:5	18807:60:6
+PRIEST	core	1	T	Penance	402174:30:1	1240720:40:2	1240721:50:3	1316995:60:4
+PRIEST	cd	1	T	Power Infusion	10060:40:0
+PRIEST	click	-	L	Power Word: Fortitude	1243:1:1	1244:12:2	1245:24:3	2791:36:4	10937:48:5	10938:60:6
+PRIEST	def	-	L	Power Word: Shield	17:6:1	592:12:2	600:18:3	3747:24:4	6065:30:5	6066:36:6	10898:42:7	10899:48:8	10900:54:9	10901:60:10
+PRIEST	heal	-	L	Prayer of Healing	596:30:1	996:40:2	10960:50:3	10961:60:4	25316:60:5
+PRIEST	heal	2	T	Prayer of Mending	401859:40:1	1240826:50:2	1240827:60:3
+PRIEST	control	-	L	Psychic Scream	8122:14:1	8124:28:2	10888:42:3	10890:56:4
+PRIEST	heal	-	L	Renew	139:8:1	6074:14:2	6075:20:3	6076:26:4	6077:32:5	6078:38:6	10927:44:7	10928:50:8	10929:56:9	25315:60:10
+PRIEST	control	-	L	Shackle Undead	9484:20:1	9485:40:2	10955:60:3
+PRIEST	core	-	L	Shadow Word: Death	1309595:32:1	1309633:40:2	1309635:48:3	1309636:56:4
+PRIEST	core	-	L	Shadow Word: Pain	589:4:1	594:10:2	970:18:3	992:26:4	2767:34:5	10892:42:6	10893:50:7	10894:58:8
+PRIEST	cd	-	L	Shadowfiend	401977:1:0
+PRIEST	kick	3	T	Silence	15487:30:0
+PRIEST	core	-	L	Smite	585:1:1	591:6:2	598:14:3	984:22:4	1004:30:5	6060:38:6	10933:46:7	10934:54:8
+PRIEST	cd	3	T	Vampiric Embrace	15286:30:0
+PRIEST	util	-	L	Mind Control	605:30:1	10911:44:2	10912:58:3
+PRIEST	calm	-	L	Levitate	1706:34:0
+PRIEST	calm	-	L	Mind Soothe	453:20:1	8192:36:2	10953:52:3
+PRIEST	util	-	L	Mana Burn	8129:24:1	8131:32:2	10874:40:3	10875:48:4	10876:56:5
+PRIEST	util	-	L	Shadow Protection	976:30:1	10957:42:2	10958:56:3
+PRIEST	calm	-	L	Resurrection	2006:10:1	2010:22:2	10880:34:3	10881:46:4	20770:58:5
+SHAMAN	heal	-	L	Chain Heal	1064:40:1	10622:46:2	10623:54:3
+SHAMAN	core	-	L	Chain Lightning	421:32:1	930:40:2	2860:48:3	10605:56:4
+SHAMAN	cleanse	-	L	Cure Disease	2870:22:0
+SHAMAN	cleanse	-	L	Cure Poison	526:16:0
+SHAMAN	cleanse	-	L	Disease Cleansing Totem	8170:38:0
+SHAMAN	kick	-	L	Earth Shock	8042:4:1	8044:8:2	8045:14:3	8046:24:4	10412:36:5	10413:48:6	10414:60:7
+SHAMAN	core	-	L	Earthbind Totem	2484:6:0
+SHAMAN	core	-	L	Flame Shock	8050:10:1	8052:18:2	8053:28:3	10447:40:4	10448:52:5	29228:60:6
+SHAMAN	click	-	L	Flametongue Weapon	8024:10:1	8027:18:2	8030:26:3	16339:36:4	16341:46:5	16342:56:6
+SHAMAN	core	-	L	Frost Shock	8056:20:1	8058:34:2	10472:46:3	10473:58:4
+SHAMAN	move	-	L	Ghost Wolf	2645:20:0
+SHAMAN	def	-	L	Grounding Totem	8177:30:0
+SHAMAN	heal	-	L	Healing Stream Totem	5394:20:1	6375:30:2	6377:40:3	10462:50:4	10463:60:5
+SHAMAN	direct	-	L	Healing Wave	331:1:1	332:6:2	547:12:3	913:18:4	939:24:5	959:32:6	8005:40:7	10395:48:8	10396:56:9	25357:60:10
+SHAMAN	direct	-	L	Lesser Healing Wave	8004:20:1	8008:28:2	8010:36:3	10466:44:4	10467:52:5	10468:60:6
+SHAMAN	core	-	L	Lightning Bolt	403:1:1	529:8:2	548:14:3	915:20:4	943:26:5	6041:32:6	10391:38:7	10392:44:8	15207:50:9	15208:56:10
+SHAMAN	cd	1	T	Lightning Mastery	16166:40:0
+SHAMAN	click	-	L	Lightning Shield	324:8:1	325:16:2	905:24:3	945:32:4	8134:40:5	10431:48:6	10432:56:7
+SHAMAN	cd	3	T	Mana Tide Totem	16190:25:1	17354:38:2	17359:48:3	1325256:58:4
+SHAMAN	cd	3	T	Nature's Swiftness	16188:30:0
+SHAMAN	cleanse	-	L	Poison Cleansing Totem	8166:22:0
+SHAMAN	cleanse	-	L	Purge	370:12:1	8012:32:2
+SHAMAN	cd	2	T	Rage of the Farseer	425336:40:0
+SHAMAN	heal	3	T	Riptide	408521:40:1	1239242:50:2	1239243:60:3
+SHAMAN	click	-	L	Rockbiter Weapon	8017:1:1	8018:8:2	8019:16:3	10399:24:4	16314:34:5	16315:44:6	16316:54:7
+SHAMAN	core	-	L	Searing Totem	3599:10:1	6363:20:2	6364:30:3	6365:40:4	10437:50:5	10438:60:6
+SHAMAN	def	-	L	Stoneclaw Totem	5730:8:1	6390:18:2	6391:28:3	6392:38:4	10427:48:5	10428:58:6
+SHAMAN	def	-	L	Stoneskin Totem	8071:4:1	8154:14:2	8155:24:3	10406:34:4	10407:44:5	10408:54:6
+SHAMAN	core	2	T	Stormstrike	17364:40:0
+SHAMAN	core	-	L	Totemic Recall	36936:20:0
+SHAMAN	def	-	L	Tremor Totem	8143:18:0
+SHAMAN	click	3	T	Water Shield	408510:20:0
+SHAMAN	click	-	L	Windfury Weapon	8232:30:1	8235:40:2	10486:50:3	16362:60:4
+SHAMAN	util	-	L	Strength of Earth Totem	8075:10:1	8160:24:2	8161:38:3	10442:52:4	25361:60:5
+SHAMAN	util	-	L	Windfury Totem	8512:32:1	10613:42:2	10614:52:3
+SHAMAN	util	-	L	Mana Spring Totem	5675:26:1	10495:36:2	10496:46:3	10497:56:4
+SHAMAN	util	-	L	Magma Totem	8190:26:1	10585:36:2	10586:46:3	10587:56:4
+SHAMAN	util	-	L	Fire Nova	408341:12:1	408342:22:2	408343:32:3	408344:42:4	408345:52:5
+SHAMAN	util	-	L	Grace of Air Totem	8835:42:1	10627:56:2	25359:60:3
+SHAMAN	calm	-	L	Water Walking	546:28:0
+SHAMAN	calm	-	L	Ancestral Spirit	2008:12:1	20609:24:2	20610:36:3	20776:48:4	20777:60:5
+MAGE	core	1	T	Arcane Blast	400574:20:1	1239696:30:2	1239697:40:3	1239699:50:4	1239700:60:5
+MAGE	core	-	L	Arcane Explosion	1449:14:1	8437:22:2	8438:30:3	8439:38:4	10201:46:5	10202:54:6
+MAGE	click	-	L	Arcane Intellect	1459:1:1	1460:14:2	1461:28:3	10156:42:4	10157:56:5
+MAGE	core	-	L	Arcane Missiles	5143:8:1	5144:16:2	5145:24:3	8416:32:4	8417:40:5	10211:48:6	10212:56:7	25345:56:8
+MAGE	cd	1	T	Arcane Power	12042:40:0
+MAGE	core	1	T	Arcane Wrath	1326079:25:1	1326080:36:2	1326081:48:3	1326082:60:4
+MAGE	cd	2	T	Blast Wave	11113:30:1	13018:36:2	13019:44:3	13020:52:4	13021:60:5
+MAGE	move	-	L	Blink	1953:20:0
+MAGE	cd	3	T	Cold Snap	12472:30:0
+MAGE	cd	2	T	Combustion	11129:40:0
+MAGE	core	-	L	Cone of Cold	120:26:1	8492:34:2	10159:42:3	10160:50:4	10161:58:5
+MAGE	kick	-	L	Counterspell	2139:24:0
+MAGE	cd	-	L	Evocation	12051:20:0
+MAGE	core	-	L	Fire Blast	2136:6:1	2137:14:2	2138:22:3	8412:30:4	8413:38:5	10197:46:6	10199:54:7
+MAGE	def	-	L	Fire Ward	543:20:1	8457:30:2	8458:40:3	10223:50:4	10225:60:5
+MAGE	core	-	L	Fireball	133:1:1	143:6:2	145:12:3	3140:18:4	8400:24:5	8401:30:6	8402:36:7	10148:42:8	10149:48:9	10150:54:10	10151:60:11	25306:60:12
+MAGE	click	-	L	Frost Armor	168:1:1	7300:10:2	7301:20:3
+MAGE	control	-	L	Frost Nova	122:10:1	865:26:2	6131:40:3	10230:54:4
+MAGE	def	-	L	Frost Ward	6143:22:1	8461:32:2	8462:42:3	10177:52:4	28609:60:5
+MAGE	core	-	L	Frostbolt	116:4:1	205:8:2	837:14:3	7322:20:4	8406:26:5	8407:32:6	8408:38:7	10179:44:8	10180:50:9	10181:56:10	25304:60:11
+MAGE	core	-	L	Frostfire Bolt	401502:40:1	1237312:50:2	1237313:60:3
+MAGE	click	-	L	Ice Armor	7302:30:1	7320:40:2	10219:50:3	10220:60:4
+MAGE	def	3	T	Ice Barrier	11426:40:1	13031:46:2	13032:52:3	13033:58:4
+MAGE	def	3	T	Ice Block	11958:25:0
+MAGE	core	3	T	Ice Lance	1312002:20:1	400640:28:2	1240044:34:3	1240045:42:4	1240046:48:5	1240047:56:6
+MAGE	click	-	L	Mage Armor	6117:34:1	22782:46:2	22783:58:3
+MAGE	def	-	L	Mana Shield	1463:20:1	8494:28:2	8495:36:3	10191:44:4	10192:52:5	10193:60:6
+MAGE	control	-	L	Polymorph	118:8:1	12824:20:2	12825:40:3	12826:60:4
+MAGE	cd	1	T	Presence of Mind	12043:30:0
+MAGE	core	2	T	Pyroblast	11366:20:1	12505:24:2	12522:30:3	12523:36:4	12524:42:5	12525:48:6	12526:54:7	18809:60:8
+MAGE	cleanse	-	L	Remove Lesser Curse	475:18:0
+MAGE	core	-	L	Scorch	2948:22:1	8444:28:2	8445:34:3	8446:40:4	10205:46:5	10206:52:6	10207:58:7
+MAGE	util	-	L	Blizzard	10:20:1	6141:28:2	8427:36:3	10185:44:4	10186:52:5	10187:60:6
+MAGE	util	-	L	Flamestrike	2120:16:1	2121:24:2	8422:32:3	8423:40:4	10215:48:5	10216:56:6
+MAGE	calm	-	L	Slow Fall	130:12:0
+MAGE	calm	-	L	Dampen Magic	604:12:1	8450:24:2	8451:36:3	10173:48:4	10174:60:5
+MAGE	calm	-	L	Amplify Magic	1008:18:1	8455:30:2	10169:42:3	10170:54:4
+WARLOCK	cd	1	T	Amplify Curse	18288:20:0
+WARLOCK	core	-	L	Bane of Agony	980:8:1	1014:18:2	6217:28:3	11711:38:4	11712:48:5	11713:58:6
+WARLOCK	cd	3	T	Bane of Havoc	1225228:30:0
+WARLOCK	control	-	L	Banish	710:28:1	18647:48:2
+WARLOCK	core	3	T	Conflagrate	1293817:25:1	1293818:32:2	17962:40:3	18930:48:4	18931:54:5	18932:60:6
+WARLOCK	core	-	L	Corruption	172:4:1	6222:14:2	6223:24:3	7648:34:4	11671:44:5	11672:54:6	25311:60:7
+WARLOCK	click	-	L	Create Healthstone	6201:10:1	6202:22:2	5699:34:3	11729:46:4	11730:58:5
+WARLOCK	core	1	T	Curse of Exhaustion	18223:25:0
+WARLOCK	core	-	L	Curse of Tongues	1714:26:1	11719:50:2
+WARLOCK	control	-	L	Death Coil	6789:42:1	17925:50:2	17926:58:3
+WARLOCK	click	-	L	Demon Armor	706:20:1	1086:30:2	11733:40:3	11734:50:4	11735:60:5
+WARLOCK	click	-	L	Demon Skin	687:1:1	696:10:2
+WARLOCK	core	-	L	Drain Life	689:14:1	699:22:2	709:30:3	7651:38:4	11699:46:5	11700:54:6
+WARLOCK	core	-	L	Drain Soul	1120:10:1	8288:24:2	8289:38:3	11675:52:4
+WARLOCK	control	-	L	Fear	5782:8:1	6213:32:2	6215:56:3
+WARLOCK	cd	2	T	Fel Domination	18708:25:0
+WARLOCK	core	-	L	Health Funnel	755:12:1	3698:20:2	3699:28:3	3700:36:4	11693:44:5	11694:52:6	11695:60:7
+WARLOCK	control	-	L	Howl of Terror	5484:40:1	17928:54:2
+WARLOCK	core	-	L	Immolate	348:1:1	707:10:2	1094:20:3	2941:30:4	11665:40:5	11667:50:6	11668:60:7	25309:60:8
+WARLOCK	core	3	T	Incinerate	412758:40:1	1293812:50:2	1293813:60:3
+WARLOCK	core	-	L	Life Tap	1454:6:1	1455:16:2	1456:26:3	11687:36:4	11688:46:5	11689:56:6
+WARLOCK	core	-	L	Searing Pain	5676:18:1	17919:26:2	17920:34:3	17921:42:4	17922:50:5	17923:58:6
+WARLOCK	core	-	L	Shadow Bolt	686:1:1	695:6:2	705:12:3	1088:20:4	1106:28:5	7641:36:6	11659:44:7	11660:52:8	11661:60:9	25307:60:10
+WARLOCK	def	-	L	Shadow Ward	6229:32:1	11739:42:2	11740:52:3	28610:60:4
+WARLOCK	core	3	T	Shadowburn	17877:20:1	18867:24:2	18868:32:3	18869:40:4	18870:48:5	18871:56:6
+WARLOCK	core	1	T	Siphon Life	18265:30:1	18879:38:2	18880:48:3	18881:58:4
+WARLOCK	core	-	L	Soul Fire	6353:48:1	17924:56:2
+WARLOCK	def	2	T	Soul Link	19028:30:0
+WARLOCK	core	1	T	Wrack	1316697:40:1
+WARLOCK	util	-	L	Curse of Weakness	702:4:1	1108:12:2	6205:22:3	7646:32:4	11707:42:5	11708:52:6
+WARLOCK	util	-	L	Curse of Recklessness	704:14:1	7658:28:2	7659:42:3	11717:56:4
+WARLOCK	util	-	L	Curse of the Elements	440892:20:1	1311676:30:2	1311677:40:3	1311680:50:4
+WARLOCK	util	-	L	Drain Mana	5138:24:1	6226:34:2	11703:44:3	11704:54:4
+WARLOCK	util	-	L	Hellfire	1949:30:1	11683:42:2	11684:54:3
+WARLOCK	util	-	L	Rain of Fire	5740:20:1	6219:34:2	11677:46:3	11678:58:4
+WARLOCK	util	-	L	Bane of Doom	603:60:0
+WARLOCK	calm	-	L	Subjugate Demon	1098:30:1	11725:44:2	11726:58:3
+WARLOCK	calm	-	L	Create Soulstone	693:18:1	20752:30:2	20755:40:3	20756:50:4	20757:60:5
+WARLOCK	calm	-	L	Ritual of Summoning	698:20:0
+WARLOCK	calm	-	L	Unending Breath	5697:16:0
+DRUID	cleanse	-	L	Abolish Poison	2893:26:0
+DRUID	def	-	L	Barkskin	22812:44:0
+DRUID	stun	-	L	Bash	5211:14:1	6798:30:2	8983:46:3
+DRUID	taunt	-	L	Challenging Roar	5209:28:0
+DRUID	core	-	L	Claw	1082:20:1	3029:28:2	5201:38:3	9849:48:4	9850:58:5
+DRUID	cleanse	-	L	Cure Poison	8946:14:0
+DRUID	move	-	L	Dash	1850:26:1	9821:46:2
+DRUID	core	-	L	Demoralizing Roar	99:10:1	1735:20:2	9490:32:3	9747:42:4	9898:52:5
+DRUID	control	-	L	Entangling Roots	339:8:1	1062:18:2	5195:28:3	5196:38:4	9852:48:5	9853:58:6
+DRUID	core	-	L	Faerie Fire	770:18:1	778:30:2	9749:42:3	9907:54:4
+DRUID	kick	2	T	Feral Charge (Bear)	16979:20:0
+DRUID	core	-	L	Ferocious Bite	1328618:24:1	22568:32:2	22827:40:3	22828:48:4	22829:56:5	31018:60:6
+DRUID	def	-	L	Frenzied Regeneration	22842:36:0
+DRUID	taunt	-	L	Growl	6795:10:0
+DRUID	direct	-	L	Healing Touch	5185:1:1	5186:8:2	5187:14:3	5188:20:4	5189:26:5	6778:32:6	8903:38:7	9758:44:8	9888:50:9	9889:56:10	25297:60:11
+DRUID	control	-	L	Hibernate	2637:18:1	18657:38:2	18658:58:3
+DRUID	cd	-	L	Innervate	29166:40:0
+DRUID	core	1	T	Insect Swarm	5570:25:1	24974:30:2	24975:40:3	24976:50:4	24977:60:5
+DRUID	core	2	T	Lacerate	1328617:25:1	1328616:34:2	414644:42:3	1235826:50:4	1235827:58:5
+DRUID	click	-	L	Mark of the Wild	1126:1:1	5232:10:2	6756:20:3	5234:30:4	8907:40:5	9884:50:6	9885:60:7
+DRUID	core	-	L	Maul	6807:10:1	6808:18:2	6809:26:3	8972:34:4	9745:42:5	9880:50:6	9881:58:7
+DRUID	core	-	L	Moonfire	8921:4:1	8924:10:2	8925:16:3	8926:22:4	8927:28:5	8928:34:6	8929:40:7	9833:46:8	9834:52:9	9835:58:10
+DRUID	def	-	L	Nature's Grasp	16689:10:1	16810:18:2	16811:28:3	16812:38:4	16813:48:5	17329:58:6
+DRUID	cd	3	T	Nature's Swiftness	17116:30:0
+DRUID	stun	-	L	Pounce	9005:36:1	9823:46:2	9827:56:3
+DRUID	core	2	T	Primal Bite	407995:40:1	1238069:50:2	1238070:60:3
+DRUID	core	-	L	Rake	1822:24:1	1823:34:2	1824:44:3	9904:54:4
+DRUID	core	-	L	Rebirth	20484:20:1	20739:30:2	20742:40:3	20747:50:4	20748:60:5
+DRUID	direct	-	L	Regrowth	8936:12:1	8938:18:2	8939:24:3	8940:30:4	8941:36:5	9750:42:6	9856:48:7	9857:54:8	9858:60:9
+DRUID	heal	-	L	Rejuvenation	774:4:1	1058:10:2	1430:16:3	2090:22:4	2091:28:5	3627:34:6	8910:40:7	9839:46:8	9840:52:9	9841:58:10	25299:60:11
+DRUID	cleanse	-	L	Remove Curse	2782:24:0
+DRUID	core	-	L	Rip	1079:20:1	9492:28:2	9493:36:3	9752:44:4	9894:52:5	9896:60:6
+DRUID	cd	2	T	Shifting Power	1322605:40:0
+DRUID	core	-	L	Shred	5221:20:1	6800:30:2	8992:38:3	9829:46:4	9830:54:5
+DRUID	core	-	L	Starfire	2912:20:1	8949:26:2	8950:34:3	8951:42:4	9875:50:5	9876:58:6	25298:60:7
+DRUID	heal	3	T	Swiftmend	18562:25:0
+DRUID	core	-	L	Swipe	779:16:1	780:24:2	769:34:3	9754:44:4	9908:54:5
+DRUID	click	-	L	Thorns	467:6:1	782:14:2	1075:24:3	8914:34:4	9756:44:5	9910:54:6
+DRUID	cd	-	L	Tiger's Fury	5217:24:0
+DRUID	cd	-	L	Tranquility	740:30:1	8918:40:2	9862:50:3	9863:60:4
+DRUID	move	-	L	Travel Form	783:30:0
+DRUID	heal	3	T	Wild Growth	408120:40:1	1238214:50:2	1238215:60:3
+DRUID	core	-	L	Wrath	5176:1:1	5177:6:2	5178:14:3	5179:22:4	5180:30:5	6780:38:6	8905:46:7	9912:54:8
+DRUID	util	-	L	Soothe Animal	2908:22:1	8955:38:2	9901:54:3
+DRUID	util	-	L	Hurricane	16914:40:1	17401:50:2	17402:60:3
+DRUID	util	-	L	Enrage	5229:12:0
+DRUID	calm	-	L	Revive	437138:12:1	1237948:24:2	1237949:36:3	1237950:48:4	1237951:60:5

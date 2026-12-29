@@ -1,6 +1,8 @@
 local _, Project = ...
-Project.Register("Forever", "UI", function(_, UI, config)
-local Style, settings = UI.Style, config.account.ui
+Project.Register("Both", "UI", function(_, UI, config)
+local Style, settings = UI.LookStyle or UI.Style, config.account.ui -- Retail keeps the look apart from its own style (zentrale #52)
+local RETAIL = Project.client == "Retail"
+local look = Style.look
 local watcher, bordered, poll = nil, nil, 0
 local caption, zone, north
 local textScale = 1
@@ -42,14 +44,17 @@ local function square(map)
         rim:EnableMouse(false)
         rim:SetPoint("TOPLEFT", map, "TOPLEFT", -1, 1)
         rim:SetPoint("BOTTOMRIGHT", map, "BOTTOMRIGHT", 1, -1)
-        Style.Border(rim, Style.Color.border, "OVERLAY")
+        -- The Forever look needs no frame of its own: the fine dark edge of the map is enough.
+        if not look then Style.Border(rim, Style.Color.border, "OVERLAY") end
         if map.GetEffectiveScale then
-            Style.Border(map, {.043,.071,.078,.96}, "OVERLAY")
+            Style.Border(map, Style.Color.mapEdge, "OVERLAY")
         end
+        if not look then
         local tick = rim:CreateTexture(nil, "OVERLAY", nil, 1)
         tick:SetPoint("TOP")
         tick:SetSize(8, 2)
         tick:SetColorTexture(unpack(Style.Color.gold))
+        end
         bordered = map
     end
     UI.Foreign(_G.MinimapCompassTexture, muteRing)
@@ -64,9 +69,11 @@ local function writeZone()
     zone:SetText(text)
     if zone.IsTruncated and Style.Font then
         Style.Font(north,12*textScale,nil,Style.Color.gold)
-        Style.Font(zone,16*textScale,nil,Style.Color.text)
-        if zone:IsTruncated() then Style.Font(zone,14*textScale,nil,Style.Color.text) end
-        if zone:IsTruncated() then Style.Font(zone,12*textScale,nil,Style.Color.text) end
+        for i, size in ipairs(look and {19, 16, 14} or {16, 14, 12}) do
+            if i == 1 or zone:IsTruncated() then
+                Style.Font(zone,size*textScale,look and "OUTLINE" or nil,Style.Color.text)
+            end
+        end
     end
     local rotating = GetCVarBool and GetCVarBool("rotateMinimap")
     north:SetText(rotating and "" or "N")
@@ -122,7 +129,9 @@ local function alignBuffs(frame)
     if math.abs(dx)<.3 and math.abs(dy)<.3 then return end
     if frame:GetNumPoints()~=1 then return end
     local point,parent,relative,ox,oy = frame:GetPoint(1)
-    if point then frame:SetPoint(point,parent,relative,ox+dx,oy+dy) end
+    -- Retail: the plain widget method, so that the snapping of the Edit Mode stays out of it.
+    local put = RETAIL and frame.SetPointBase or frame.SetPoint
+    if point then put(frame,point,parent,relative,ox+dx,oy+dy) end
 end
 
 local function positionBuffs()
@@ -138,6 +147,15 @@ local function skinSearch(button)
     if not art then
         art = {button:GetRegions()}
         local lines = {}
+        local function tint(color)
+            for _, line in ipairs(lines) do line:SetColorTexture(unpack(color)) end
+        end
+        if look then
+            -- One drawn magnifier like the other symbols of the look, instead of single strokes on the pixel grid.
+            local glass = look.Shape(button, "Search", 18, look.linen)
+            glass:SetPoint("CENTER")
+            tint = function(color) glass:SetVertexColor(unpack(color == Style.Color.accent and look.gold or look.linen)) end
+        else
         local function stroke(x, y, dx, dy, width)
             local line = button:CreateLine(nil, "OVERLAY")
             line:SetStartPoint("CENTER", button, x, y)
@@ -150,11 +168,9 @@ local function skinSearch(button)
             stroke(-2+6*math.cos(a), 2+6*math.sin(a), -2+6*math.cos(b), 2+6*math.sin(b), 1.5)
         end
         stroke(2,-2,8,-8,2)
-        local function tint(color)
-            for _, line in ipairs(lines) do line:SetColorTexture(unpack(color)) end
         end
         tint(Style.Color.text)
-        button:HookScript("OnEnter", function() tint(Style.Color.gold) end)
+        button:HookScript("OnEnter", function() tint(Style.Color.accent) end)
         button:HookScript("OnLeave", function() tint(Style.Color.text) end)
         searchSkins[button] = art
     end
@@ -193,8 +209,94 @@ local function dockTools(map)
     dock(indicators or _G.MiniMapMailFrame, "TOP", 29)
 end
 
-local function positionTools()
+-- The micro menu of our layout stands on the shared left axis. Only the delivered place is moved: a menu the player has put
+-- somewhere else stays there. The plain widget method leaves the bookkeeping of the Edit Mode alone.
+local function alignMenu(bar)
+    if bar:GetNumPoints() ~= 1 then return end
+    local point, parent, relative, x, y = bar:GetPoint(1)
+    if not UI.Public(point) or not UI.Public(x) or not UI.Public(y) or point ~= "TOPLEFT" or relative ~= "TOPLEFT"
+        or parent ~= UIParent or math.abs(x-11) > .6 or math.abs(y+4) > .6 then return end
+    local place = bar.SetPointBase or bar.SetPoint
+    place(bar, point, parent, relative, UI.AXIS+6, y)
+end
+
+-- Retail: the quest tracker of our layout on the same axis. Only the delivered place (54, -52) is moved (zentrale #52).
+local function alignTracker(tracker)
+    if tracker:GetNumPoints() ~= 1 then return end
+    local point, parent, relative, x, y = tracker:GetPoint(1)
+    if not UI.Public(point) or not UI.Public(x) or not UI.Public(y) or point ~= "TOPLEFT" or relative ~= "TOPLEFT"
+        or parent ~= UIParent or math.abs(x-54) > .6 or math.abs(y+52) > .6 then return end
+    local place = tracker.SetPointBase or tracker.SetPoint
+    place(tracker, point, parent, relative, UI.AXIS, y)
+end
+
+-- Retail: Blizzard's coordinates hang below the map, where the button strip stands. Inside the map, at its lower left
+-- corner, they are free of the strip, the clock and the transmog badge (zentrale #52).
+local function placeCoords(coords)
+    local text, map = coords.CoordText, _G.Minimap
+    if not text or not map then return end
+    coords:ClearAllPoints()
+    coords:SetPoint("BOTTOMLEFT", map, "BOTTOMLEFT", 6, 6)
+    text:SetJustifyH("LEFT")
+    Style.Font(text, 11, "OUTLINE", Style.Color.text)
+end
+
+-- Retail: the dungeon difficulty is a banner with a pale ground above the map. It becomes a small dark badge in the upper left
+-- corner of the map. Symbol, number, tooltip and which of the three modes shows stay Blizzard's (zentrale #52).
+local badges = setmetatable({}, {__mode = "k"})
+local function placeDifficulty(badge)
+    local map = _G.Minimap
+    if not map then return end
+    local ratio = map:GetEffectiveScale()/badge:GetEffectiveScale()
+    badge:ClearAllPoints()
+    badge:SetPoint("TOPLEFT", map, "TOPLEFT", 6*ratio, -6*ratio)
+    local level = map:GetFrameLevel()
+    if UI.Public(level) then badge:SetFrameLevel(level+6) end
+    for _, key in ipairs({"Default", "Guild", "ChallengeMode"}) do
+        UI.Foreign(badge[key], function(mode)
+            if mode.Background then mode.Background:SetAlpha(0) end
+            if mode.Border then mode.Border:SetAlpha(0) end
+            local text = mode.Text or mode.Instance and mode.Instance.Text
+            if text then Style.Font(text, 11, "OUTLINE", Style.Color.text) end
+            if badges[mode] then return end
+            badges[mode] = true
+            local ground = mode:CreateTexture(nil, "BACKGROUND", nil, -6)
+            ground:SetAllPoints(mode)
+            ground:SetColorTexture(.055, .059, .047, .82)
+            for _, side in ipairs({"TOP", "BOTTOM", "LEFT", "RIGHT"}) do
+                local edge = mode:CreateTexture(nil, "BORDER")
+                local flat = side == "TOP" or side == "BOTTOM"
+                edge:SetPoint(flat and side.."LEFT" or "TOP"..side)
+                edge:SetPoint(flat and side.."RIGHT" or "BOTTOM"..side)
+                if flat then edge:SetHeight(1) else edge:SetWidth(1) end
+                edge:SetColorTexture(unpack(look and look.edge or Style.Color.border))
+            end
+        end)
+    end
+end
+
+local positionTools
+local headerHooked
+local function hookHeader(cluster)
+    if headerHooked or not hooksecurefunc or type(cluster.SetHeaderUnderneath) ~= "function" then return end
+    headerHooked = true
+    -- Blizzard puts the badge back whenever it lays out the map.
+    hooksecurefunc(cluster, "SetHeaderUnderneath", function() C_Timer.After(0, function() positionTools() end) end)
+end
+
+function positionTools()
     if InCombatLockdown() or (_G.EditModeManagerFrame and EditModeManagerFrame:IsShown()) then return end
+    if UI.AXIS then UI.Foreign(_G.MicroMenuContainer, alignMenu) end
+    if RETAIL then
+        if UI.AXIS then UI.Foreign(_G.ObjectiveTrackerFrame, alignTracker) end
+        local cluster = _G.MinimapCluster
+        local container = cluster and cluster.MinimapContainer
+        UI.Foreign(container and container.PlayerCoords or cluster and cluster.PlayerCoords, placeCoords)
+        if look then
+            UI.Foreign(cluster and cluster.InstanceDifficulty, placeDifficulty)
+            UI.Foreign(cluster, hookHeader)
+        end
+    end
     UI.Foreign(_G.Minimap, dockTools)
 end
 
@@ -226,12 +328,14 @@ local function makeHandle(bar)
     handle:EnableMouse(false)
     handle:SetIgnoreParentAlpha(true)
     handle:SetSize(16, 12)
-    handle:SetPoint("LEFT", bar, "LEFT", 12, 0)
+    handle:SetPoint("LEFT", bar, "LEFT", look and 6 or 12, 0)
+    -- The closed menu is the first piece of the open one: same ground, same edge, same place.
+    if look then UI.MenuGround(handle, bar, 40) end
     for i = -1, 1 do
         local line = handle:CreateTexture(nil, "OVERLAY")
         line:SetPoint("LEFT", handle, "LEFT", 0, i * 5)
         line:SetSize(i == 0 and 11 or 16, 2)
-        line:SetColorTexture(unpack(Style.Color.muted))
+        line:SetColorTexture(unpack(look and look.linen or Style.Color.muted))
     end
     handle:SetAlpha(0)
     handles[bar] = handle
@@ -321,7 +425,7 @@ local function mapTools(open)
     if caption then caption:SetShown(not native) end
     if native then
         for f in pairs(muted) do
-            if f ~= strip then UI.Foreign(f,restore) end
+            UI.Foreign(f,restore)
         end
         if not InCombatLockdown() then
             for f in pairs(disabled) do UI.Foreign(f,enable) end
@@ -337,11 +441,8 @@ local function mapTools(open)
         UI.Foreign(map and map.ZoomIn or _G.MinimapZoomIn,nativeControl)
         UI.Foreign(map and map.ZoomOut or _G.MinimapZoomOut,nativeControl)
     end
-    if open or hover then
-        if strip and muted[strip] then UI.Foreign(strip,restore) end
-    else
-        UI.Foreign(strip,mute)
-    end
+    -- The own button strip stays visible. Hiding it on mouse out was a fixed behaviour, never a saved choice;
+    -- players who do not want it switch the minimap bar off.
 end
 
 local function editing(frame)
@@ -359,7 +460,7 @@ local function update(_, elapsed)
         local ok, active = UI.Foreign(_G.EditModeManagerFrame, editing)
         open = not ok or active
     end
-    UI.Foreign(_G.MicroMenuContainer, function(bar) updateMenu(bar, open) end)
+    UI.Foreign(_G.MicroMenuContainer, function(bar) updateMenu(bar, open or RETAIL and settings.alwaysShowSideBars) end)
     mapTools(open)
 end
 
@@ -375,5 +476,6 @@ function UI.StartEdges()
     watcher:SetScript("OnUpdate", update)
     watcher:SetScript("OnEvent", refreshMap)
     refreshMap()
+    if UI.StartNativeLook and not (RETAIL and settings.blizzardSkin == false) then UI.StartNativeLook() end
 end
 end)

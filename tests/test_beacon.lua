@@ -1,17 +1,21 @@
 -- Beacon: settings, themes, text and the Zygor hand-over (Retail and Forever).
+local textures = {}
 local function stubFrame()
     return setmetatable({scripts = {}}, {__index = function(self, key)
         if key == "SetScript" then return function(_, name, fn) self.scripts[name] = fn end end
         if key == "SetAlpha" then return function(_, value) self.alpha = value end end
         if key == "GetCenter" then return function() return 20, 20 end end
-        if key == "CreateTexture" then return stubFrame end
+        if key == "CreateTexture" then return function() return stubFrame() end end
+        if key == "SetTexture" then return function(_, file) if type(file) == "string" then textures[file:match("[^\\]+$")] = self end end end
+        if key == "SetText" then return function(_, value) self.text = value end end
         if key == "SetFont" then return function(_, font) self.font = font return true end end
+        if key == "SetVertexColor" then return function(_, ...) self.tint = {...} end end
         if key == "SetTextColor" then return function(_, ...) self.color = {...} end end
         if type(key) == "string" and key:match("^%u") then return function() end end
     end})
 end
 
-local function run(client, withNavigation)
+local function run(client, withNavigation, look)
     local calls = {set = 0, clear = 0, track = 0}
     local userPoint
     local watcher, root
@@ -54,7 +58,7 @@ local function run(client, withNavigation)
     }, {__index = _G})
 
     local loader
-    local project = {client = client, AuroraColors = function(name) return {name = name} end,
+    local project = {client = client, ForeverLook = look, AuroraColors = function(name) return {name = name} end,
         Register = function(target, component, load)
             assert(target == "Both" and component == "NRF")
             loader = load
@@ -63,6 +67,9 @@ local function run(client, withNavigation)
         or assert(loadfile("Shared/Modules/Beacon.lua", "t", env))
     chunk("NoRushFlow", project)
     local messages = {}
+    -- Another guide chosen or not (Shared/Modules/GuideChoice.lua, zentrale #72).
+    local other, changed = false, nil
+    project.GuideChoice = {UsesZygor = function() return not other end, OnChange = function(fn) changed = fn end}
     local nrf = {db = {}, Message = function(text) messages[#messages + 1] = text end}
     loader("NoRushFlow", nrf)
     local Beacon = nrf.Beacon
@@ -121,6 +128,19 @@ local function run(client, withNavigation)
     pointer:ShowArrow({m = 2248, x = .10, y = .10})
     assert(calls.set == 2)
     env.ZGV.db.profile.hijack_builtin_waypoint = nil
+    -- Another guide chosen: our pin goes, new steps set none. Back to Zygor: its current step again.
+    pointer:ShowArrow({m = 2248, x = .15, y = .15})
+    assert(calls.set == 3 and calls.clear == 1)
+    other = true
+    changed()
+    assert(calls.clear == 2 and userPoint == nil)
+    pointer:ShowArrow({m = 2248, x = .16, y = .16})
+    assert(calls.set == 3 and userPoint == nil)
+    other = false
+    changed()
+    assert(calls.set == 4 and userPoint.position.x == .16)
+    pointer:HideArrow()
+    calls.set, calls.clear, userPoint = 2, 1, nil
     -- Bridge off: no pins.
     Beacon.Command("zygor off")
     pointer:ShowArrow({m = 2248, x = .70, y = .70})
@@ -160,11 +180,40 @@ local function run(client, withNavigation)
         return root.alpha > 0
     end
     local cleared = pointer.cleared
-    assert(drawn() == (not forever))
+    assert(drawn())
+    -- zentrale #41: visible from afar beside Zygor's arrow, not only once the arrow turns into the diamond.
+    for _, yards in ipairs({710, 100, 9, 8, 7}) do
+        env.C_Navigation.GetDistance = function() return yards end
+        graphic.visible = yards > 8
+        assert(drawn() and texts[1].text == yards .. " m", client .. " " .. yards .. " yd")
+    end
+    graphic.visible = true
+    -- Without a screen position from the game nothing is drawn: the place is never guessed.
+    env.C_Navigation.HasValidScreenPosition = function() return false end
+    assert(not drawn())
+    env.C_Navigation.HasValidScreenPosition = function() return true end
+    assert(drawn())
     assert(pointer.cleared == cleared and userPoint.uiMapID == 50)
+    -- zentrale #47: the beam fades out on approach in Forever, Retail keeps it. The diamond and the distance stay.
+    local function beam(yards)
+        env.C_Navigation.GetDistance = function() return yards end
+        assert(drawn())
+        return textures["BeaconBeam.tga"].alpha
+    end
+    local full = beam(710)
+    assert(full > 0)
+    for yards, share in pairs({[4000] = 1, [237] = 1, [100] = 1, [70] = .5, [64] = .4, [40] = 0, [8] = 0, [0] = 0}) do
+        assert(math.abs(beam(yards) - full * (forever and share or 1)) < 1e-9, client .. " beam at " .. yards)
+        assert(textures["BeaconDiamond.tga"].alpha ~= 0 and root.alpha > 0 and texts[1].text:find(Beacon.FormatDistance(yards), 1, true))
+    end
+    assert(beam(secret) == full and beam(nil) == full, "an unknown distance keeps the beam")
+    env.C_Navigation.GetDistance = function() return 32 end
     if forever then
         Beacon.Command("theme auto")
-        assert(texts[1].font:match("Inter%-SemiBold.ttf$") and texts[1].color[1] == 250/255)
+        assert(texts[1].font:match("Inter%-SemiBold.ttf$") and texts[1].color[1] == (look and 1 or 250/255))
+        -- zentrale #42: linen and gold of the HUD in place of mint and coral; "bisher" keeps its colours.
+        local edge, ring = textures["BeaconDiamondEdge.tga"].tint, textures["BeaconRing.tga"].tint
+        assert(edge[1] == (look and .914 or 146/255) and ring[1] == edge[1])
         assert(nrf.db.beacon.theme == "auto" and nrf.db.beacon.scale == 2)
         env.GetLocale = function() return "koKR" end
         Beacon.ApplyTheme()
@@ -179,7 +228,7 @@ local function run(client, withNavigation)
         userPoint.position.x = .40001
         assert(drawn(), "nearby point")
         userPoint.position.x = .40000001
-        assert(not drawn(), "single-precision coordinate")
+        assert(drawn(), "single-precision coordinate")
         graphic.visible = false
         assert(drawn(), "hidden graphic")
         graphic.visible, graphic.alpha = true, 0
@@ -199,7 +248,7 @@ local function run(client, withNavigation)
         pointer.current_waypoint = {m = 50, x = .41, y = .3}
         assert(drawn(), "stale target")
         pointer.current_waypoint = container.waypoint
-        assert(not drawn())
+        assert(drawn())
         userPoint.position.x = secret
         assert(drawn(), "secret pin")
         userPoint.position.x = .4
@@ -221,7 +270,7 @@ local function run(client, withNavigation)
         assert(not userPoint and drawn())
         pointer:ShowArrow({m = 50, x = .7, y = .8})
         pointer:ShowArrow({m = 50, x = .8, y = .8})
-        assert(userPoint.position.x == .8 and not drawn())
+        assert(userPoint.position.x == .8 and drawn())
         pointer:HideArrow()
         assert(not userPoint and drawn())
 
@@ -229,7 +278,7 @@ local function run(client, withNavigation)
         env.ZGV.db.profile.hijack_builtin_waypoint = true
         env.C_Map.SetUserWaypoint(manual)
         pointer:ShowArrow({m = 50, x = .4, y = .3})
-        assert(not drawn() and userPoint == manual)
+        assert(drawn() and userPoint == manual)
         Beacon.Command("zygor off")
         assert(drawn() and userPoint == manual)
     else
@@ -242,6 +291,94 @@ local function run(client, withNavigation)
     assert(#messages > 0)
 end
 
+-- Only our own pin goes, in both clients, at identical coordinates as well and after a reload (zentrale #72).
+local function pins(client)
+    local pin, other, character, changed, watcher, pointer = nil, false, {}, nil, nil, nil
+    local C_Map
+    local function start()
+        watcher = nil
+        C_Map = {
+            CanSetUserWaypointOnMap = function() return true end, GetUserWaypoint = function() return pin end,
+            HasUserWaypoint = function() return pin ~= nil end,
+            SetUserWaypoint = function(p) pin = p end, ClearUserWaypoint = function() pin = nil end,
+        }
+        local graphic = {IsForbidden = function() return false end, IsProtected = function() return false end,
+            IsVisible = function() return true end, GetEffectiveAlpha = function() return 1 end}
+        pointer = {ArrowFrame = {arrow = graphic, IsForbidden = function() return false end}}
+        function pointer:ShowArrow(w) self.ArrowFrame.waypoint, self.current_waypoint = w, w end
+        function pointer:HideArrow() self.ArrowFrame.waypoint, self.current_waypoint = nil, nil end
+        local env = setmetatable({
+            GetLocale = function() return "deDE" end, UIParent = stubFrame(), SlashCmdList = {},
+            CreateFrame = function() local f = stubFrame() watcher = watcher or f return f end,
+            hooksecurefunc = function(object, method, hook)
+                local original = object[method]
+                object[method] = function(...) original(...) hook(...) end
+            end,
+            UiMapPoint = {CreateFromCoordinates = function(m, x, y) return {uiMapID = m, position = {x = x, y = y}} end},
+            C_Map = C_Map, ZGV = {Pointer = pointer, db = {profile = {}}},
+            C_SuperTrack = {SetSuperTrackedUserWaypoint = function() end},
+        }, {__index = _G})
+        local loader
+        local project = {client = client, AuroraColors = function() return {} end,
+            Register = function(_, _, load) loader = load end,
+            GuideChoice = {UsesZygor = function() return not other end, OnChange = function(fn) changed = fn end}}
+        local path = "Shared/Modules/Beacon.lua"
+        local chunk = setfenv and setfenv(assert(loadfile(path)), env) or assert(loadfile(path, "t", env))
+        chunk("NoRushFlow", project)
+        loader("NoRushFlow", {db = {}, Message = function() end}, {character = character})
+        watcher.scripts.OnEvent(watcher, "PLAYER_LOGIN")
+    end
+    local step, nextStep = {m = 50, x = .4, y = .3}, {m = 50, x = .5, y = .6}
+    local function point(w) return {uiMapID = w.m, position = {x = w.x, y = w.y}} end
+    start()
+    pointer:ShowArrow(step)
+    assert(pin.position.x == .4)
+    pointer:ShowArrow(nextStep)
+    assert(pin.position.x == .5, "our own pin follows the guide")
+    pointer:HideArrow()
+    assert(pin == nil, "our own pin is removed")
+    -- The player or another guide sets the very same point, or another one.
+    for _, w in ipairs({step, nextStep}) do
+        pointer:ShowArrow(step)
+        local foreign = point(w)
+        C_Map.SetUserWaypoint(foreign)
+        pointer:ShowArrow({m = 50, x = .7, y = .7})
+        assert(pin == foreign, client .. ": a new step keeps a foreign pin")
+        pointer:HideArrow()
+        assert(pin == foreign, client .. ": the end of the route keeps a foreign pin")
+        other = true changed()
+        assert(pin == foreign, client .. ": choosing another guide keeps a foreign pin")
+        other = false changed()
+        C_Map.ClearUserWaypoint()
+    end
+    -- A foreign pin that was there first, at the coordinates of the step.
+    local first = point(step)
+    C_Map.SetUserWaypoint(first)
+    pointer:ShowArrow(step) pointer:HideArrow()
+    assert(pin == first, client .. ": a pin placed before stays")
+    C_Map.ClearUserWaypoint()
+    -- Reload: ours is still ours, a foreign one still is not.
+    pointer:ShowArrow(step)
+    start()
+    pointer:ShowArrow(nextStep)
+    assert(pin.position.x == .5, client .. ": our pin follows after a reload")
+    C_Map.SetUserWaypoint(point(nextStep))
+    start()
+    pointer:ShowArrow(step) pointer:HideArrow()
+    assert(pin and pin.position.x == .5, client .. ": a foreign pin survives a reload")
+    -- Another character chose a different guide meanwhile: our old pin goes at login.
+    C_Map.ClearUserWaypoint()
+    pointer:ShowArrow(step)
+    assert(pin)
+    other = true
+    start()
+    assert(pin == nil and character.beaconPin == nil)
+end
+pins("Retail")
+pins("Forever")
+
 run("Retail", true)
 run("Forever", false)
+run("Forever", true)
+run("Forever", true, {})
 print("test_beacon: ok")

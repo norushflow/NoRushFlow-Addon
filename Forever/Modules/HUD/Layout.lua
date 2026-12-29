@@ -5,6 +5,7 @@ local uiDB = config.account.ui
 local _, UI = ...
 local Style = UI.Style
 local Color = Style.Color
+local look = Style.look
 function UI.ClickFooterClock(_, mouse)
     if mouse ~= "LeftButton" and mouse ~= "RightButton" then return end
     pcall(function()
@@ -98,41 +99,57 @@ local styled = setmetatable({}, {__mode="k"})
 local function quietArt(region)
     if region:IsObjectType("Texture") then region:SetAlpha(.04) end
 end
+-- Look: an empty slot is a faint dark field with a thin line at its foot, a filled one gets a fine edge.
+-- The order of the edges is the one of Style.Border: top, bottom, left, right.
+local function slotEdge(button, icon)
+    local edges, filled = styled[button], icon:IsShown()
+    if type(edges) ~= "table" then return end
+    local empty = UI.Public(filled) and not filled
+    for i, edge in ipairs(edges) do edge:SetAlpha(not empty and 1 or i == 2 and look.base[4] / look.edge[4] or 0) end
+end
 local function styleSlot(button)
     local icon = button.icon or button.Icon
     if not icon then return end
     if not styled[button] then
         local bg = button:CreateTexture(nil, "BACKGROUND", nil, -7)
         bg:SetAllPoints()
-        bg:SetColorTexture(.025, .055, .065, .42)
-        Style.Border(button, {.39,.44,.42,.46}, "OVERLAY", -2)
-        styled[button] = true
+        if look then look.Gradient(bg, "VERTICAL", {.09, .09, .06, .16}, {.075, .07, .06, .33})
+        else bg:SetColorTexture(unpack(Color.slot)) end
+        styled[button] = Style.Border(button, look and look.edge or Color.slotEdge, "OVERLAY", -2) or true
     end
+    if look then slotEdge(button, icon) end
     local normal = button:GetNormalTexture()
     if normal ~= icon then UI.Foreign(normal, quietArt) end
     if button.SlotArt ~= icon then UI.Foreign(button.SlotArt, quietArt) end
     if button.SlotBackground ~= icon then UI.Foreign(button.SlotBackground, quietArt) end
 end
 
--- Edit Mode scales the 7-slot row independently of UIParent. Measure the
+-- Edit Mode scales the row independently of UIParent. Measure the
 -- centered row so the 20-unit gaps on either side survive wider native slots.
 local function rowWidth(first)
-    local last = _G.ActionButton7
-    if not last or last:IsForbidden() or not first:IsShown() or not last:IsShown() then return end
+    -- A layout from before the twelve slots still ends at the seventh.
+    local last
+    for index = 12, 7, -1 do
+        local button = _G["ActionButton"..index]
+        if button and not button:IsForbidden() and button:IsShown() then last = button break end
+    end
+    if not last or not first:IsShown() then return end
     local left, right = first:GetLeft(), last:GetRight()
     if not UI.Public(left) or not UI.Public(right) or not left or not right then return end
     left = left * first:GetEffectiveScale() / UIParent:GetEffectiveScale()
     right = right * last:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local width = right-left
-    if math.abs(left+right-UIParent:GetWidth()) <= 12 and width >= 264 and width <= 410 then
+    if math.abs(left+right-UIParent:GetWidth()) <= 12 and width >= 264 and width <= 470 then
         return width
     end
 end
 
 function UI.StyleActionBars()
     if InCombatLockdown() then return end
-    if UI.combatAnchor and not UI.cooldownFrames and not uiDB.positions.combatOrigin then
-        local ok, width = UI.Foreign(_G.ActionButton1, rowWidth)
+    if UI.combatAnchor and not uiDB.positions.combatOrigin then
+        -- With the cooldowns in the middle the bars sit above the chat, the unit frames keep their distance to the rows.
+        local ok, width = true, 292
+        if not (UI.CooldownsExpected and UI.CooldownsExpected()) then ok, width = UI.Foreign(_G.ActionButton1, rowWidth) end
         UI.combatAnchor:SetWidth(ok and width or 264)
     end
     for _, prefix in ipairs({"ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton",
@@ -140,6 +157,28 @@ function UI.StyleActionBars()
         "MultiBar7Button", "PetActionButton", "StanceButton"}) do
         for index=1,12 do UI.Foreign(_G[prefix..index], styleSlot) end
     end
+end
+
+-- Slots fill and empty in combat as well (pages, stances). This only changes the alpha of our own frame lines.
+local edgesPending
+local function refreshEdges()
+    edgesPending = nil
+    for button in pairs(styled) do
+        UI.Foreign(button, function(b)
+            local icon = b.icon or b.Icon
+            if icon then slotEdge(b, icon) end
+        end)
+    end
+end
+local function watchEdges()
+    local watcher = CreateFrame("Frame")
+    for _, event in ipairs({"ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR",
+        "UPDATE_SHAPESHIFT_FORM", "PET_BAR_UPDATE"}) do pcall(watcher.RegisterEvent, watcher, event) end
+    watcher:SetScript("OnEvent", function()
+        if edgesPending then return end
+        edgesPending = true
+        C_Timer.After(0, refreshEdges)
+    end)
 end
 
 -- Keep goal buttons, counters, collapse state and tracker placement native.
@@ -202,9 +241,10 @@ function UI.CreateLayout()
     UI.timer = C_Timer.NewTicker(1, tickClock)
     tickClock()
     -- Class resources are drawn by our own widgets; native hierarchy stays intact.
-    UI.playerCast = UI.CreateCastBar(UI.playerCastAnchor, "player", 296, 22)
-    UI.playerCast:SetPoint("TOP", UI.playerCastAnchor, "TOP", 0, -6)
-    UI.targetCast = UI.CreateCastBar(UI.target, "target", 260)
+    UI.playerCast = UI.CreateCastBar(UI.playerCastAnchor, "player", look and 263 or 296, 22)
+    UI.playerCast:SetPoint("TOP", UI.playerCastAnchor, "TOP", 0, look and -9 or -6)
+    UI.targetCast = UI.CreateCastBar(UI.target, "target", look and 150 or 260)
+    if look then watchEdges() end
     UI.focusCast = UI.CreateCastBar(UI.focus, "focus", 220)
     for _, boss in ipairs(UI.bosses) do boss.cast = UI.CreateCastBar(boss, boss.unit, 220) end
     UI.CreateHolyPower()
@@ -241,7 +281,8 @@ function UI.ApplyLayout()
     end)
     UI.PlaceQueueEye()
     place(UI.playerCastAnchor, "TOP", UI.combatAnchor, "BOTTOM", 0, -10)
-    place(UI.targetCast, "BOTTOM", UI.target, "TOP", 0, 5)
+    if look then place(UI.targetCast, "BOTTOMLEFT", UI.target, "TOPLEFT", 0, 20)
+    else place(UI.targetCast, "BOTTOM", UI.target, "TOP", 0, 5) end
     place(UI.focusCast, "TOP", UI.focus, "BOTTOM", 0, -24)
     for _, boss in ipairs(UI.bosses) do place(boss.cast, "TOP", boss, "BOTTOM", 0, -22) end
 end

@@ -1,10 +1,15 @@
 local _, NRF = ...
 -- Forever bag window: the shared window (Shared/Modules/Bags.lua) in the look of the other Forever
--- windows (stone background, Blizzard frame, bronze buttons, gold headings).
-NRF.Register("Forever", "UI", function(...)
+-- windows (stone background, Blizzard frame, bronze buttons, gold headings). Retail uses it with the Forever look
+-- (zentrale #52); there the bag bar and the free slots at the screen edge stay with Retail/Modules/BagBar.lua.
+NRF.Register("Both", "UI", function(...)
 local _, UI, config = ...
-local Style = UI.Style
+local RETAIL = NRF.client == "Retail"
+if RETAIL and not UI.LookStyle then return end
+local host = UI.LookStyle or UI.Style
+local Style = host.menu or host
 local Color = Style.Color
+local look = Style.look
 local de = GetLocale() == "deDE"
 
 local tabFont
@@ -39,8 +44,38 @@ local function restore(bar)
     if alpha then bar:SetAlpha(alpha) end
 end
 
+-- Distance of the bag button, the meters and the bag window to the right edge: as usual, or 10 units before an action bar that stands
+-- upright there. The same rule as in Retail (Retail/Modules/Kompakt/Skin.lua, zentrale #77 and #80).
+if not RETAIL then
+    function NRF.EdgeInset(usual)
+        local inset = usual
+        for _, name in ipairs({"MultiBarRight", "MultiBarLeft"}) do
+            local _, need = UI.Foreign(_G[name], function(bar)
+                if not bar:IsShown() then return end
+                local ratio, width = bar:GetEffectiveScale() / UIParent:GetEffectiveScale(), UIParent:GetWidth()
+                local left = bar:GetLeft() * ratio
+                if width - left <= 120 then return width - left + 10 end
+            end)
+            if type(need) == "number" then inset = math.max(inset, need) end
+        end
+        return inset
+    end
+    -- The bag window: where the player put it, otherwise 8 units above the meters, or above the bag button without them.
+    function NRF.KompaktBagAnchor()
+        local db = config.account.bags
+        if type(db) == "table" and db.rx and db.ry then return UIParent, "BOTTOMLEFT", db.rx, db.ry end
+        if NRF.MeterTop then
+            local frame, point, x, y = NRF.MeterTop()
+            if frame then return frame, point, x, y end
+        end
+        return UIParent, "BOTTOMRIGHT", -NRF.EdgeInset(36), 47
+    end
+end
+
 local function layout()
-    if not pack or InCombatLockdown() then return end
+    if InCombatLockdown() then return end
+    if NRF.PlaceMeters then NRF.PlaceMeters() end
+    if not pack then return end
     local edit = EditModeManagerFrame and EditModeManagerFrame:IsShown()
     local bar = _G.BagsBar
     if bar then
@@ -62,9 +97,20 @@ local function layout()
         end
     end
     pack:SetShown(not edit)
-    pack:SetScale(math.max(.85,math.min(1.35,UIParent:GetHeight()/1080)))
+    local scale = math.max(.85,math.min(1.35,UIParent:GetHeight()/1080))
+    pack:SetScale(scale)
     pack:ClearAllPoints()
-    pack:SetPoint("BOTTOMRIGHT",UIParent,"BOTTOMRIGHT",-36,managing and 49 or 25)
+    -- Its upper edge ends 8 units below the meters (47) on every screen. While Blizzard's bag bar is shown, it stands left of that bar.
+    -- Offsets count in the scale of the button.
+    local inset = math.max(36*scale, NRF.EdgeInset(0))
+    if managing then
+        local _, need = UI.Foreign(bar, function(native)
+            return UIParent:GetWidth() - native:GetLeft() * native:GetEffectiveScale() / UIParent:GetEffectiveScale() + 10
+        end)
+        if type(need) == "number" then inset = math.max(inset, need) end
+    end
+    pack:SetPoint("BOTTOMRIGHT",UIParent,"BOTTOMRIGHT",-inset/scale,(39-24*scale)/scale)
+    if NRF.RefreshBagAnchor then NRF.RefreshBagAnchor() end
 end
 
 local function manage()
@@ -75,7 +121,7 @@ end
 
 local function tint()
     local open = _G.NRFBagWindow and NRFBagWindow:IsShown()
-    local c = (hovering or open or managing) and Color.gold or Color.text
+    local c = (hovering or open or managing) and Color.accent or Color.text
     pack.label:SetTextColor(unpack(c))
     for _,line in ipairs(pack.lines) do line:SetColorTexture(unpack(c)) end
 end
@@ -122,12 +168,16 @@ local function inventoryRow(win)
         cell.icon:SetPoint("LEFT")
         cell.icon:SetTexCoord(.07,.93,.07,.93)
         cell.label=UI.Text(cell,12,"LEFT",nil,25,0,Color.text)
+        if look then Style.Font(cell.label,"small","") end
         strip.cells[i]=cell
     end
+    if RETAIL then strip:SetScript("OnShow",refresh) return end
     local button=CreateFrame("Button",nil,strip)
     button:SetSize(62,24)
     button:SetPoint("RIGHT")
-    UI.Text(button,12,"CENTER",nil,0,0,Color.gold):SetText(de and "Leiste" or "Bag bar")
+    local caption=UI.Text(button,12,"CENTER",nil,0,0,Color.gold)
+    if look then Style.Font(caption,"small","") end
+    caption:SetText(de and "Leiste" or "Bag bar")
     button:SetScript("OnClick",function() manage(); if pack then tint() end end)
     strip:SetScript("OnShow",refresh)
     strip:SetScript("OnHide",function()
@@ -154,7 +204,7 @@ local function drawPack()
     end
 end
 
-function UI.StartPack()
+if not RETAIL then function UI.StartPack()
     if pack then return true end
     if not NRF.ToggleBags or not C_Container or not C_Container.GetContainerNumFreeSlots then return false end
     pack=CreateFrame("Button","NoRushFlowForeverPack",UIParent)
@@ -187,17 +237,18 @@ function UI.StartPack()
     refresh()
     layout()
     return true
-end
+end end
 
 local HEADER = 110
 
 NRF.CreateBagWindow(UI, config, {
     top = HEADER + 8,
     tabY = -54,
-    meters = {"ForeverbuddyMeter2", "ForeverbuddyMeter1"},
-    warbandName = de and "Accountbank" or "Account Bank",
+    style = RETAIL and Style or nil,
+    meters = not RETAIL and {"ForeverbuddyMeter2", "ForeverbuddyMeter1"} or nil,
+    warbandName = not RETAIL and (de and "Accountbank" or "Account Bank") or nil,
     -- The key ring stays Blizzard's own frame; its button must keep working next to this window.
-    keepFrame = function(frame) return frame.GetID and frame:GetID() == (KEYRING_CONTAINER or -1) end,
+    keepFrame = not RETAIL and function(frame) return frame.GetID and frame:GetID() == (KEYRING_CONTAINER or -1) end or nil,
     window = function(win)
         Style.Window(win, HEADER)
         inventoryRow(win)
@@ -208,22 +259,35 @@ NRF.CreateBagWindow(UI, config, {
     title = function(title, win)
         title:ClearAllPoints()
         title:SetPoint("TOP", win, "TOP", 0, -4)
+        if look then Style.Font(title, "heading", "", look.ink) end
     end,
     search = function(search, win)
         search:ClearAllPoints()
         search:SetPoint("TOPLEFT", win, "TOPLEFT", 18, -27)
         search:SetPoint("TOPRIGHT", win, "TOPRIGHT", -14, -27)
+        if look then Style.EditBox(search) end
     end,
     -- The shown view is the disabled tab: it reads in gold instead of grey.
     tab = function(tab)
+        if look then
+            local function choose()
+                Style.Select(tab, not tab:IsEnabled())
+                if tabFont then tab:SetDisabledFontObject(tabFont) end
+            end
+            tab:HookScript("OnDisable", choose)
+            tab:HookScript("OnEnable", choose)
+            choose()
+        end
         if not (CreateFont and tab.SetDisabledFontObject) then return end
         if not tabFont then
             tabFont = CreateFont("NoRushFlowBagTabSelected")
-            Style.Font(tabFont, "button", "OUTLINE", Color.gold)
+            Style.Font(tabFont, "button", look and "" or "OUTLINE", Color.gold)
         end
         tab:SetDisabledFontObject(tabFont)
     end,
+    footer = look and function(text) Style.Font(text, "small", "") end or nil,
     header = function(header, content)
+        if look then Style.Font(header, "body", "", look.linen) end
         local line = Style.Divider(content)
         line:SetPoint("TOPLEFT", header, "BOTTOMLEFT", -2, -2)
         header.nrfLine = line

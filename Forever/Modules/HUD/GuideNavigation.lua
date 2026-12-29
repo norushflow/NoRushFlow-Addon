@@ -1,9 +1,7 @@
 local _, Project = ...
-Project.Register("Forever", "UI", function(addonName, UI, config)
+Project.Register("Forever", "UI", function(_, UI, config)
 -- Leave Zygor's controls and secure actions intact.
-local tracker, tools, dock
-local skins = setmetatable({}, {__mode="k"})
-local art = "Interface\\AddOns\\"..addonName.."\\Shared\\Media\\"
+local tracker, tools
 
 -- Combat events and the client's lockdown flag can change on different frames.
 function UI.GuideLocked()
@@ -24,7 +22,7 @@ end
 local function makeHearth()
     local b = CreateFrame("Button", "NoRushFlowForeverHearth", UIParent, "SecureActionButtonTemplate")
     b:Hide()
-    UI.Style.Icon(b)
+    Project.GuideStyle.Icon(b)
     b:SetSize(36, 36)
     b:SetFrameStrata("MEDIUM")
     b:RegisterForClicks("LeftButtonDown", "LeftButtonUp")
@@ -52,7 +50,7 @@ local function makeHearth()
     return b
 end
 
-function UI.PositionHearth(x, y)
+function UI.PositionHearth(x, y, level)
     if InCombatLockdown() then return end
     if not x then
         if hearth and hearth.active then
@@ -68,6 +66,7 @@ function UI.PositionHearth(x, y)
         hearth:SetPoint("LEFT", UIParent, "TOPLEFT", x, y)
         hearth.x, hearth.y = x, y
     end
+    if level and hearth:GetFrameLevel() ~= level then hearth:SetFrameLevel(level) end
     if not hearth.active then
         RegisterStateDriver(hearth, "visibility", "[combat] hide; show")
         hearth.active = true
@@ -94,57 +93,57 @@ local function conceal(old, wanted, restore)
 end
 
 -- Blizzard may Show() the tracker again after combat lockdown begins.
--- A hidden parent also suppresses its hit areas. Only borrow the default
--- UIParent layout, outside combat. Leave custom tracker parents alone.
-local gate, gated
+-- A hidden parent also suppresses its hit areas. Only borrow the tracker from
+-- UIParent or, in its default place, from Blizzard's right column, outside combat.
+-- Leave custom tracker parents alone.
+local gate, gated, home
 local function guardTracker(native, active)
     if gated and (not active or native ~= gated) then
-        if gated:GetParent() == gate then gated:SetParent(UIParent) end
+        if gated:GetParent() == gate then gated:SetParent(home) end
         gated = nil
     end
-    if not active or not usable(native) or not native.GetParent or native:GetParent() ~= UIParent then return end
+    if not active or not usable(native) or not native.GetParent then return end
+    local parent = native:GetParent()
+    if parent ~= UIParent and not (parent and parent == _G.RightManagedFrameContainer) then return end
     if not gate then
         gate = CreateFrame("Frame", nil, UIParent)
         gate:SetAllPoints(UIParent)
         gate:Hide()
     end
+    home = parent
     native:SetParent(gate)
     gated = native
 end
 
--- The native item and cooldown overlay share this secure bar. Position it
--- against UIParent, never against the card that moves and hides in combat.
-local itemDock
-local function releaseItem()
-    if not itemDock then return end
-    local f, point = itemDock.frame, itemDock.point
-    itemDock = nil
-    if not usable(f) then return end
-    f:ClearAllPoints()
-    f:SetPoint(unpack(point))
+-- Applying an Edit Mode layout, or a new sort of the right column, puts the tracker back under its own parent. It showed
+-- on top of our list until the next quest event (zentrale #52). It takes a hidden parent, so becoming visible tells us.
+local guarded
+local watched = setmetatable({}, {__mode="k"})
+local function reguard()
+    if not guarded or UI.GuideLocked() or (EditModeManagerFrame and EditModeManagerFrame:IsShown()) then return end
+    pcall(guardTracker, guarded, true)
+    tracker = conceal(tracker, guarded, true)
+end
+local function watchTracker(native)
+    if watched[native] or not usable(native) or not native.HookScript then return end
+    watched[native] = true
+    native:HookScript("OnShow", function(self)
+        -- Never inside Blizzard's own call.
+        if self == guarded then C_Timer.After(0, reguard) end
+    end)
 end
 
-function UI.PositionGuideItem(z, x, y)
-    if UI.GuideLocked() then return end
-    local bar = z.ActionBar
-    local f = bar and bar.Frame
-    if not usable(f) or bar.Lockdown or f.Lockdown or f:GetNumPoints() ~= 1 then return end
-    if itemDock and itemDock.frame ~= f then releaseItem() end
-    if not itemDock then itemDock = {frame=f, point={f:GetPoint(1)}} end
-    local r = UIParent:GetEffectiveScale()/f:GetEffectiveScale()
-    local point, parent, relative, left, top = f:GetPoint(1)
-    if point=="LEFT" and parent==UIParent and relative=="TOPLEFT"
-        and math.abs(left-x*r)<.1 and math.abs(top-y*r)<.1 then return end
-    f:ClearAllPoints()
-    f:SetPoint("LEFT", UIParent, "TOPLEFT", x*r, y*r)
+local function wanted()
+    local choice = Project.GuideChoice
+    return config.account.ui.compactGuide ~= false and (not choice or choice.UsesZygor())
 end
 
 local function surfaces(z, active, actions)
-    if not active or actions ~= "item" or UI.guideQuests then releaseItem() end
+    if not active or actions ~= "item" or UI.guideQuests then Project.GuideBar.Release() end
     if actions == "item" and UI.guideQuests then actions = nil end
     -- In standalone quest mode, render before consulting any optional
     -- viewer frames. Zygor can hide or replace the Blizzard tracker.
-    local standalone = not active and (not z or config.account.ui.compactGuide == false)
+    local standalone = not active and (not z or not wanted())
     local summary = standalone and UI.ShowQuestSummary and UI.ShowQuestSummary(true)
     local profile = z and z.db and z.db.profile
     local native = _G.ObjectiveTrackerFrame or (z and z.Replacements and z.Replacements.ObjectiveTracker)
@@ -152,10 +151,14 @@ local function surfaces(z, active, actions)
     local viewer = z and z.Frame
     local live = viewer and usable(viewer) and viewer:IsVisible()
     if not standalone and UI.ShowQuestSummary and not (active and UI.guideQuests) then
-        summary = UI.ShowQuestSummary(not active and (not live or not z.CurrentGuide
+        -- Zygor's own window opened from the card: the quests stay in our list, as without Zygor (zentrale #28).
+        local beside = UI.guideDetails and not (profile and profile.hidetracker)
+        summary = UI.ShowQuestSummary(not active and (beside or not live or not z.CurrentGuide
             or not z.CurrentStep or (profile and profile.enable_viewer == false)))
     end
     local take = active or summary
+    guarded = take and native or nil
+    if guarded then pcall(watchTracker, native) end
     pcall(guardTracker, native, take)
     tracker = conceal(tracker, take and native or nil, not (profile and profile.hidetracker and live))
     local bar = z and z.ActionBar
@@ -202,130 +205,23 @@ function UI.GuideDestination(z)
     return goal
 end
 
--- Travel uses the viewer's own direction, click target and arrival state.
--- Paint only the sprite textures. The secure button, its parent and all
--- special icons (stairs, taxi, etc.) keep their native handlers.
-local function rotate(f, _, angle)
-    if UI.GuideLocked() then return end
-    local d = dock
-    if not d or d.frame ~= f or not d.skin or not UI.Public(angle) or type(angle) ~= "number" then return end
-    local skin = d.skin
-    skin.needle:SetRotation(angle)
-    if not d.paint then
-        d.paint = true
-        skin.needle:Show()
-        skin.ring:Show()
-        skin.arr:SetAlpha(0)
-    end
-    if skin.gloss and skin.gloss:GetAlpha() > 0 then skin.gloss:SetAlpha(0) end
-end
-
-local function makeSkin(f)
-    if skins[f] then return skins[f] end
-    local graphic = f.arrow
-    if not usable(graphic.arr) or type(f.ShowTraveling) ~= "function" or graphic:IsProtected() then return end
-    local function icon(file, size, alpha)
-        local texture = graphic:CreateTexture(nil, "OVERLAY")
-        texture:SetPoint("CENTER")
-        texture:SetSize(size, size)
-        texture:SetTexture(art..file..".tga")
-        texture:SetVertexColor(unpack(UI.Style.Color.success))
-        texture:SetAlpha(alpha)
-        texture:Hide()
-        return texture
-    end
-    local skin = {arr=graphic.arr, gloss=graphic.arrspecular,
-        needle=icon("BeaconChevron", 48, 1), ring=icon("BeaconRing", 49, .5)}
-    hooksecurefunc(f, "ShowTraveling", rotate)
-    skins[f] = skin
-    return skin
-end
-
-local function release()
-    local d = dock
-    if not d or UI.GuideLocked() then return end
-    if d.paint then
-        d.skin.needle:Hide()
-        d.skin.ring:Hide()
-        d.skin.arr:SetAlpha(d.sprite)
-        if d.skin.gloss then d.skin.gloss:SetAlpha(d.gloss) end
-        d.paint = false
-    end
-    d.skin = nil
-    if d.frame.title:GetAlpha() == 0 then d.frame.title:SetAlpha(d.title) end
-    if d.frame.desc:GetAlpha() == 0 then d.frame.desc:SetAlpha(d.desc) end
-    local ctrl = d.ctrl
-    if usable(ctrl) then
-        ctrl:SetScale(d.scale)
-        if not d.frame.dragging then
-            ctrl:ClearAllPoints()
-            for _, point in ipairs(d.points) do ctrl:SetPoint(unpack(point)) end
-        end
-    end
-    dock = nil
-end
-
-local function navigation(z, active)
-    local p = z and z.Pointer
-    local f, _, travel
-    if active then f, _, travel = route(p) end
-    local ctrl = p and p.ArrowFrameCtrl
-    if dock and (f ~= dock.frame or ctrl ~= dock.ctrl or travel ~= dock.travel) then release() end
-    if not usable(f) or not usable(ctrl) or not usable(f.arrow) or not usable(f.title)
-        or not usable(f.desc) or f.dragging or f.notice then return release() end
-    -- Keep the arrival marker and its live hit area beside the step, with
-    -- the distance removed. Stairs, vehicles and warnings retain their text.
-    local arrived = f.specialmode == "here" and usable(f.special) and f.special:IsVisible()
-    if not travel and not arrived and (f.specialmode or not f.arrow:IsVisible()) then return release() end
-    -- The first colored span is Zygor's localized distance. A second line
-    -- means an actual travel warning; leave the complete native display then.
-    local text = f.desc:GetText()
-    if not UI.Public(text) then return release() end
-    if travel and not text then text = "" end
-    if type(text) ~= "string" or text:find("|n") or text:find("\n") then return release() end
-    local distance = (travel or arrived) and "" or text:match("^|c%x%x%x%x%x%x%x%x([^|]+)|r")
-    if not distance then return release() end
-    if not dock then
-        local points = {}
-        for i = 1, ctrl:GetNumPoints() do points[i] = {ctrl:GetPoint(i)} end
-        if not points[1] then return end
-        local scale = ctrl:GetScale()
-        local ratio = UIParent:GetEffectiveScale() / f:GetEffectiveScale() * .72
-        local skin
-        if travel then
-            -- Move the common controller. The original click target and its
-            -- cooldown follow the artwork, leaving no hit area at the old spot.
-            local width = travel:GetWidth()
-            if not UI.Public(width) or not width or width <= 0 or travel:GetParent() ~= ctrl then return end
-            ratio = 36 * UIParent:GetEffectiveScale() / (width * travel:GetEffectiveScale())
-        else
-            skin = makeSkin(f)
-        end
-        dock = {frame=f, ctrl=ctrl, travel=travel, title=f.title:GetAlpha(), desc=f.desc:GetAlpha(),
-            points=points, scale=scale, skin=skin, sprite=skin and skin.arr:GetAlpha(),
-            gloss=skin and skin.gloss and skin.gloss:GetAlpha()}
-        ctrl:SetScale(scale * ratio)
-        local r = UIParent:GetEffectiveScale() / ctrl:GetEffectiveScale()
-        ctrl:ClearAllPoints()
-        ctrl:SetPoint("CENTER", UIParent, "TOPLEFT", (travel and 50 or 54)*r, (travel and -88 or -94)*r)
-    elseif not travel and not dock.skin then
-        dock.skin = skins[f]
-    end
-    f.title:SetAlpha(0)
-    f.desc:SetAlpha(0)
-    return distance, travel and f.title
-end
-
+-- Tracker and action bar for the wanted view. True while Zygor's arrow itself is the hearthstone button.
 function UI.GuideNavigation(z, active, actions)
     if UI.GuideLocked() then return end
     -- A changed optional widget must not take down the step itself.
     local good = pcall(surfaces, z, active, actions)
-    local ok, distance, travelTitle = pcall(navigation, z, active)
-    if not ok then pcall(release) end
+    local arrow = Project.GuideArrow
+    local ok, travel = pcall(function()
+        arrow.Skin(z, wanted())
+        if not active then arrow.Release() return end
+        local _, _, icon = route(z.Pointer)
+        return icon ~= nil
+    end)
+    if not ok then pcall(arrow.Release) end
     local de = GetLocale() == "deDE"
     UI.GuideNavState = (not good or not ok) and "  ·  API" or not active and "" or
         ((tracker and (de and "  ·  Liste zu" or "  ·  Tracker folded") or "")
-        ..(distance and (de and "  ·  Pfeil links" or "  ·  Arrow docked") or ""))
-    if ok then return distance, travelTitle end
+        ..(arrow.Side() and (de and "  ·  Pfeil an der Karte" or "  ·  Arrow docked") or ""))
+    return ok and travel or false
 end
 end)

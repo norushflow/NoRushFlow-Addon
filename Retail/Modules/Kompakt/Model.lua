@@ -43,7 +43,7 @@ end
 
 -- The compact font file. With the preset on it is also the font of the whole NoRushFlow UI (menus, bags,
 -- meters, beacon) and of Blizzard's default font objects; Korean and Chinese clients keep the game font.
-Model.FONT_FILE = "Interface\\AddOns\\NoRushFlow\\Retail\\Media\\FiraSansCondensed-Medium.ttf"
+Model.FONT_FILE = NRF.Design.FONT
 function Model.UIFont(ui, locale)
     if Model.IsEnabled(ui) and Model.UsesFira(Model.AlphabetFor(locale)) then return Model.FONT_FILE end
 end
@@ -98,12 +98,25 @@ local function copy(color, alpha)
     return {color[1], color[2], color[3], alpha or color[4] or 1}
 end
 
--- Colours: dark, calm surfaces of the preset; every accent, rim and text colour comes from the Aurora Gold
--- palette (`aurora` = NRF.AuroraColors("gold")). Without it the same gold values are the fallback, so the
--- preset never shows another accent colour. Class colours (player, group strips) and red (enemies) are
--- applied where the units are drawn.
+-- Preserve the legacy standalone palette API. The packaged Retail HUD supplies
+-- the full set of roles, with cast, channel and empower independent of chrome.
 local GOLD = {1, .70, 0, 1}
 function Model.Palette(aurora)
+    if aurora and aurora.plate and aurora.focus and aurora.track and aurora.cast then
+        local p = aurora
+        return {
+            plate = copy(p.plate), bodyFill = copy(p.header), track = copy(p.track),
+            -- HUD-only materials. Keep the empty HP track and menu palette independent.
+            slot = copy(p.plate, .92), vacant = copy(p.plate, .20), vacantRim = copy(p.rim, .26),
+            slotGrid = copy(p.header, .86), gridRim = copy(p.focus, .78),
+            gauge = copy(p.header, .96), section = copy(p.header, .58),
+            rim = copy(p.rim), rimHarm = copy(p.debuff), ink = copy(p.ink), muted = copy(p.muted),
+            accent = copy(p.focus), violet = copy(p.cast), channel = copy(p.channel), empower = copy(p.empower),
+            hostile = copy(p.hostile), neutral = copy(p.neutral or p.cast), pet = {.34, .74, .40, 1}, spark = copy(p.ink),
+            warning = copy(p.warning), danger = copy(p.danger), header = copy(p.header),
+            button = copy(p.button), hover = copy(p.hover), active = copy(p.active), disabled = copy(p.disabled),
+        }
+    end
     local mint = aurora and aurora.mint or GOLD
     local info = aurora and aurora.info or {.86, .78, .55, 1}
     local amber = aurora and aurora.amber or GOLD
@@ -174,21 +187,22 @@ local BAR_STEP = 43.7 -- distance between two stacked action bars of the shipped
 -- player's own adjusted layout); the other screens get an edge based anchor that means the same.
 -- Setting ids of an action bar: 2 = number of icons. Settings are pairs of characters (id, value), each
 -- written as the code 35 + number.
-Model.BAR_ICONS = 10
+Model.BAR_ICONS = 12 -- the 3 x 12 grid of the key matrix (zentrale #77)
 Model.MINIMAP_RIGHT = 16 -- distance of the minimap column (cluster) from the right screen edge in the preset
 Model.Rules = {
-    -- Action bars: the main bar (index 0) above bar 2 (index 1, hangs below it as shipped), both 10 icons,
-    -- centred at the bottom. Bar 3 is parked quietly to the right of them, nothing is hidden.
+    -- Action bars, centred at the bottom with 12 icons each, in the order of the keypad: bar 2 (index 1) above the
+    -- main bar (index 0), bar 3 (index 2, F and G) below it.
     {0, 0, anchor = {7, 7, "UIParent", 0, 10 + BAR_STEP}, settings = {[2] = Model.BAR_ICONS}},
-    {0, 1, settings = {[2] = Model.BAR_ICONS}},
-    {0, 2, anchor = {6, 0, "MainActionBar", 0, 4}, settings = {[2] = Model.BAR_ICONS}}, -- bar 3 above the main bar
-    {0, 3, anchor = {8, 6, "MicroMenuContainer", -4, 0}},        -- bar 4 left of the micro menu (mouseover)
-    -- Bar 5 keeps its place at the right edge but is stored as placed by hand: Blizzard rescales the right
-    -- bars to the space between minimap and micro menu only while they are in their default position, and a
-    -- layout with the minimap and micro menu at the bottom leaves no such space ("Scale must be > 0").
-    {0, 4, anchor = {5, 5, "UIParent", -5, -77}},
-    {0, 10, anchor = {6, 0, "MultiBarBottomRight", 0, 4}},       -- stance bar above bar 3
-    {0, 11, anchor = {8, 2, "MultiBarBottomRight", 0, 4}},       -- pet bar above bar 3, right side
+    {0, 1, anchor = {6, 0, "MainActionBar", 0, 4}, settings = {[2] = Model.BAR_ICONS}},
+    {0, 2, anchor = {0, 6, "MainActionBar", 0, -4}, settings = {[2] = Model.BAR_ICONS}},
+    -- Bar 4 stands upright at the right edge (mouseover), as large as bars 1 to 3 (zentrale #77). Stored as placed by hand:
+    -- Blizzard rescales the right bars to the space between minimap and micro menu only while they are in their default
+    -- position, and a layout with the minimap and micro menu at the bottom leaves no such space ("Scale must be > 0").
+    {0, 3, anchor = {5, 5, "UIParent", -5, -77}, settings = {[0] = 1, [1] = 1, [2] = 12, [3] = 4}},
+    -- Bar 5, off by default, takes the former place of bar 4: flat and small, left of the micro menu.
+    {0, 4, anchor = {8, 6, "MicroMenuContainer", -4, 0}, settings = {[0] = 0, [1] = 1, [2] = 12, [3] = 2}},
+    {0, 10, anchor = {6, 0, "MultiBarBottomLeft", 0, 4}},        -- stance bar above bar 2
+    {0, 11, anchor = {8, 2, "MultiBarBottomLeft", 0, 4}},        -- pet bar above bar 2, right side
     {2, -1, anchor = {8, 8, "UIParent", -Model.MINIMAP_RIGHT, 56}},               -- minimap bottom right
     {6, 0, anchor = {0, 0, "UIParent", 24, -28}},                -- buffs top left
     {6, 1, anchor = {2, 8, "BuffFrame", -15, -4}},               -- debuffs right-aligned under the buffs

@@ -235,6 +235,7 @@ end
 -- Glyphs drawn with lines (x, y from the centre of the button): the chat menu bubble and the channel
 -- hash. Each entry is one line {x1, y1, x2, y2}.
 Shape.GLYPHS = {
+    check = {{-5.5,0,-1.6,-4},{-1.6,-4,5.5,4}},
     bubble = {
         {-7, 2, -4, 6}, {-4, 6, 4, 6}, {4, 6, 7, 2}, {7, 2, 7, -2}, {7, -2, 4, -5},
         {4, -5, -1, -5}, {-1, -5, -5, -8}, {-5, -8, -5, -5}, {-5, -5, -7, -2}, {-7, -2, -7, 2},

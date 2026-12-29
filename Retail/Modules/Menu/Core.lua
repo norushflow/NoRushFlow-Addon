@@ -1,4 +1,14 @@
 local _, Project = ...
+-- Retail build switch. Does not inspect or migrate module data. The other
+-- client registers its own adapter and keeps its own slash/help entries.
+if Project.client == "Retail" then
+    Project.retailDungeonTransmog = false
+    local names = Project.Legacy.Names.Retail
+    if not Project.retailDungeonTransmog then
+        names.commands.transmog = nil
+        names.help = names.help:gsub(" · transmog", "")
+    end
+end
 Project.Register("Retail", "NRF", function(...)
 local addonName, NRF = ...
 local L = NRF.L
@@ -9,9 +19,14 @@ NRF.modules = {
     {key="omnium", name=L["Omniumfoliant"], loader="LoadOmnium", command="NRFOMNIUM"},
     {key="transmog", name=L["Dungeon-Transmog"], loader="LoadTransmog", command="NRFTRANSMOG"},
     {key="meters", name=L["Schaden und Heilung"], loader="LoadMeters", command="NRFMETERS"},
-    {key="bars", name=L["Aktionsleisten"], loader="LoadBars", command="NRFBARS", argument="status"},
+    {key="bars", name=L["Aktionsleisten"], loader="LoadBars", command="NRFBARS"},
     {key="rings", name=L["Ringmenü"], loader="LoadRings", command="NRFRING"},
 }
+if Project.retailDungeonTransmog == false then
+    for i, entry in ipairs(NRF.modules) do
+        if entry.key == "transmog" then table.remove(NRF.modules, i); break end
+    end
+end
 function NRF.Foreign(frame, action)
     if (issecretvalue and issecretvalue(frame)) or not frame then return false end
     return pcall(function()
@@ -27,19 +42,14 @@ end
 function NRF.OpenModule(module)
     if module.key ~= "bars" and NRF.panel then NRF.panel:Hide() end
     if not NRF.loaded[module.key] then NRF.Message(L["Modul aktivieren und die Oberfläche neu laden."]); return end
-    if module.key == "bars" then
-        if NRF.Bars and NRF.Bars.SetAutomatic then
-            NRF.Bars.SetAutomatic(not NRF.db.bars.automatic)
-        end
-    else
-        local handler = SlashCmdList[module.command]
-        if handler then
-            handler(module.argument or "")
-        end
-    end
+    local handler = SlashCmdList[module.command]
+    if handler then handler(module.argument or "") end
 end
 function NRF.Toggle(tab)
-    if not NRF.panel then
+    if not NRF.panel and NRF.Style.lookStyle and NRF.BuildLookPanel then
+        NRF.panel = NRF.BuildLookPanel() -- the menu of the Forever look (zentrale #52)
+        UISpecialFrames[#UISpecialFrames+1] = "AzerothBuddyPanel"
+    elseif not NRF.panel then
         local style = Project.AuroraMenu(NRF.Style)
         local panel = CreateFrame("Frame", "AzerothBuddyPanel", UIParent, "BackdropTemplate")
         NRF.panel = panel
@@ -60,9 +70,8 @@ function NRF.Toggle(tab)
         sub:SetPoint("TOPLEFT",90,-44); sub:SetText(L["Dein Begleiter durch Azeroth"])
         style.Close(CreateFrame("Button",nil,panel,"UIPanelCloseButton"))
         NRF.BuildMenuTabs(panel, style,
-            L["Häkchen: Modul beim Start laden. Änderungen mit /reload anwenden. Tiefenberater nur innerhalb einer Tiefe. Aktionsleisten-Vorlagen gelten je Klasse und Spezialisierung."])
-        local reload = style.Button(CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"))
-        reload:SetSize(170,24); reload:SetPoint("BOTTOMRIGHT",-16,12)
+            GetLocale()=="deDE" and "Häkchen laden Module beim Start. Änderungen gelten nach /reload. Im Leisten-Assistenten zuerst die Vorschau prüfen."
+            or "Checked modules load at startup. Use /reload for changes. Review the preview in the action bar assistant.")
         -- Second entry point next to the spellbook tab: opens the spellbook with the rotation editor.
         local rotation = style.Button(CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"))
         rotation:SetSize(170,24); rotation:SetPoint("BOTTOMLEFT",16,12)
@@ -73,11 +82,6 @@ function NRF.Toggle(tab)
             -- Let Blizzard finish closing the menu before the spellbook opens.
             local open = function() SlashCmdList.NORUSHFLOW("rotation") end
             if C_Timer and C_Timer.After then C_Timer.After(0.1, open) else open() end
-        end)
-        reload:SetText(L["Oberfläche neu laden"])
-        reload:SetScript("OnClick",function()
-            if InCombatLockdown() then NRF.Message(L["Bitte das Kampfende abwarten."]); return end
-            ReloadUI()
         end)
         UISpecialFrames[#UISpecialFrames+1] = "AzerothBuddyPanel"
     elseif not tab then NRF.panel:SetShown(not NRF.panel:IsShown()) end
@@ -113,7 +117,7 @@ function NRF.CreateMinimap()
         if mouse=="RightButton" then
             NRF.OpenModule(NRF.modules[1])
         elseif mouse=="MiddleButton" then
-            NRF.Meters.Toggle()
+            if NRF.loaded.meters then NRF.Meters.Toggle() else NRF.OpenModule({key="meters"}) end -- switched off: only the hint
         elseif mouse=="LeftButton" then
             NRF.Toggle()
         end

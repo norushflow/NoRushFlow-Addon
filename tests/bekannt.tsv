@@ -1,0 +1,2 @@
+# Bekannte Fehlschläge: Auftrag <TAB> erwartete Fehlerstelle <TAB> Einordnung. Alle treten auch mit dem installierten Code auf.
+# Verschwindet einer oder scheitert er an anderer Stelle, meldet tools/check.sh das als Fehler.

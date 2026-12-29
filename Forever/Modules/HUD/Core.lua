@@ -7,6 +7,8 @@ local addonName, UI = ...
 local L = UI.L
 local Style = UI.Style
 UI.VERSION = C_AddOns.GetAddOnMetadata(addonName, "Version")
+-- Private test packages carry an ID behind the release version. The setup only asks again for a new release.
+UI.RELEASE = UI.VERSION and UI.VERSION:gsub("%-test%..*$", "") or nil
 -- Setup acknowledgement belongs to this character, not the account layout.
 function UI.GetCharacterSettings()
     return uiCharacter
@@ -20,14 +22,18 @@ function UI.GetSpecialization()
     local ok, spec = pcall(C_SpecializationInfo.GetSpecialization)
     if ok and UI.Public(spec) and type(spec) == "number" then return spec end
 end
+-- The left edge that the micro menu, the guide card and the quest list share, in UIParent units. "bisher" keeps its places.
+UI.AXIS = Style.look and 20 or nil
 -- Auch Methoden-/Feldauflösung fremder Frames gehört in den Schutzblock.
+-- One shared function: a new one per call was the main source of short-lived memory (#13).
+local function shielded(frame, action)
+    local forbidden = frame:IsForbidden()
+    if not UI.Public(forbidden) or forbidden then error("forbidden") end
+    return action(frame)
+end
 function UI.Foreign(frame, action)
     if not UI.Public(frame) or not frame then return false end
-    return pcall(function()
-        local forbidden = frame:IsForbidden()
-        if not UI.Public(forbidden) or forbidden then error("forbidden") end
-        return action(frame)
-    end)
+    return pcall(shielded, frame, action)
 end
 function UI.Text(parent, size, point, relative, x, y, color, flags)
     local text = Style.Text(parent, size, color, flags)
@@ -44,7 +50,7 @@ function UI.StyleStatusBar(bar)
     Style.Bar(bar)
     local background = bar:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints(bar)
-    background:SetColorTexture(unpack(Style.Color.inset))
+    background:SetColorTexture(unpack(Style.look and Style.look.track or Style.Color.inset))
 end
 function UI.Message(text)
     print(Style.Hex(Style.Color.gold) .. "NoRushFlow:|r " .. text)
@@ -118,6 +124,7 @@ events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         uiDB.positions = uiDB.positions or {}
         UI.ReportEditLayoutResult()
+        if uiDB.layoutRestoreCheck then C_Timer.After(3, UI.CheckRestoredLayout) end
         if uiDB.enabled == false then return end
         if InCombatLockdown() then UI.pendingStart = true; return end
         UI.Start()
@@ -231,36 +238,49 @@ function UI.EnableActionBars()
             assert(UI.Public(value) and type(value)=="boolean")
             current[bar] = value
         end
+        UI.setupBarsUndo = UI.setupBarsUndo or {}
         for bar=2,4 do
-            if not current[bar] then Settings.SetValue("PROXY_SHOW_ACTIONBAR_"..bar, true) end
+            if not current[bar] then
+                UI.setupBarsUndo[bar] = true
+                Settings.SetValue("PROXY_SHOW_ACTIONBAR_"..bar, true)
+            end
         end
         for bar=2,4 do
             local value = Settings.GetValue("PROXY_SHOW_ACTIONBAR_"..bar)
             assert(UI.Public(value) and value==true)
         end
     end)
-    if not ok then UI.Message(L["Aktionsleisten konnten nicht aktiviert werden. Bitte die WoW-Optionen prüfen."]) end
     return ok
 end
--- Called only from an explicit setup action after displaying the overwrite warning.
-function UI.RunSetup(onComplete)
-    if InCombatLockdown() then UI.Message(L["Bitte nach dem Kampf erneut versuchen."]); return end
-    if UI.editLayoutFinalizing then return end
-    if not UI.EnableActionBars() then return end
-    local reuse = UI.ReuseSetupLayout()
-    if not UI.EnableEditLayout(reuse) then return end
-    UI.CompleteEditLayoutSetup(function()
-        if InCombatLockdown() then
-            UI.Message(L["Bitte nach dem Kampf erneut versuchen."])
-            return
+-- The layout step of the setup, only after its click: bars 2 to 4, then the layout. `finish(ok, why)` is always called, once.
+-- Everything needed is checked before the first write, and a failure takes the own writes back (Astra review F3). A fight in between
+-- takes nothing back: the setup starts this step again after it.
+function UI.ApplySetupLayout(finish)
+    local combat = L["Bitte nach dem Kampf erneut versuchen."]
+    if InCombatLockdown() then return finish(false, combat) end
+    if UI.editLayoutFinalizing then return finish(false) end
+    local function fail(why)
+        if not InCombatLockdown() then
+            UI.UndoSetupLayout()
+            for bar in pairs(UI.setupBarsUndo or {}) do pcall(Settings.SetValue, "PROXY_SHOW_ACTIONBAR_"..bar, false) end
+            UI.setupBarsUndo = nil
         end
+        finish(false, why)
+    end
+    local before, reuse = UI.CaptureLayout(), UI.ReuseSetupLayout()
+    local ok, why = UI.EnableEditLayout(reuse, before, true)
+    if not ok then return fail(why) end
+    if not UI.EnableActionBars() then return fail(L["Aktionsleisten konnten nicht aktiviert werden. Bitte die WoW-Optionen prüfen."]) end
+    ok, why = UI.EnableEditLayout(reuse, before)
+    if not ok then return fail(why) end
+    UI.CompleteEditLayoutSetup(NRF.SetupSteps.Guard(function()
+        if InCombatLockdown() then return finish(false, combat) end
         UI.CommitSetupPositions(reuse)
         uiDB.enabled = true
+        UI.setupLayoutUndo, UI.setupBarsUndo = nil, nil
         if NRF.DisableBuddyRotation() then UI.Message(L["BuddyRotation wurde deaktiviert, NoRushFlow enthält die Rotation. Gilt nach /reload."]) end
-        if onComplete then onComplete() end
-        UI.ApplySetupCooldownMode()
-        UI.ShowSetupComplete()
-    end)
+        finish(true)
+    end, function() UI.setupLayoutUndo, UI.setupBarsUndo = nil, nil finish(false) end), fail, true)
 end
 
 SlashCmdList.NRFUI = function(message)
@@ -281,6 +301,8 @@ SlashCmdList.NRFUI = function(message)
             UI.SetGuideMode(command == "zygor an" or command == "zygor on")
             UI.Message("/nrf ui " .. command)
         end
+    elseif command:match("^guide%f[%W]") and UI.GuideChoice then
+        UI.GuideChoice.Command(command:sub(7))
     elseif command == "quests" and UI.ToggleQuests then
         UI.ToggleQuests()
     elseif command == "flow" and UI.GuideStatus then
@@ -288,11 +310,9 @@ SlashCmdList.NRFUI = function(message)
     elseif command == "zygor" and UI.ToggleGuide then
         UI.ToggleGuide()
     elseif command == "layoutstatus" then
-        if type(UI.PrintEditLayoutStatus) == "function" then
-            UI.PrintEditLayoutStatus()
-        else
-            UI.Message(L["Layoutstatus: EditLayout.lua fehlt oder ist veraltet. Bitte Addon-Dateien vollständig ersetzen."])
-        end
+        UI.PrintEditLayoutStatus()
+    elseif command == "layout" or command:match("^layout%s") then
+        UI.LayoutBackupCommand(command:match("^layout%s*(.*)$"))
     elseif command == "blizzard" then
         UI.editLayoutPending = nil
         if UI.SuspendCooldowns then UI.SuspendCooldowns() end
@@ -320,9 +340,10 @@ SlashCmdList.NRFUI = function(message)
         uiDB.positions = {}
         UI.ApplyLayout()
     else
-        UI.Message(L["/nrf ui reset · restore · groupframes off/on · raidtest 20 · raidtest off · blizzard · off · on · layoutstatus. Aktionsleisten verwaltet die Blizzard-UI."])
+        UI.Message(L["/nrf ui reset · groupframes off/on · raidtest 20 · raidtest off · blizzard · off · layoutstatus. Aktionsleisten verwaltet die Blizzard-UI."])
         UI.Message(GetLocale() == "deDE" and "/nrf ui ruhe an|aus · /nrf ui zygor [an|aus]"
             or "/nrf ui quiet on|off · /nrf ui zygor [on|off]")
+        UI.Message(GetLocale() == "deDE" and "/nrf ui layout · /nrf ui layout zurück" or "/nrf ui layout · /nrf ui layout back")
     end
 end
 end)

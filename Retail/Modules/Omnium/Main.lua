@@ -153,8 +153,10 @@ function O.Step()
  -- Eine Benutzerwahl während eines Commits erst nach dessen Bestätigung
  -- übernehmen. Keine zweite Transaktion parallel zum ausstehenden Commit.
  if O.requestedRole then
-  O.db.role=O.requestedRole;O.requestedRole=nil;O.running.steps=0
+  O.db.role=O.requestedRole;O.requestedRole=nil;O.running.steps=0;O.running.auto=nil
  end
+ -- Opened in the meantime: what was started by itself pauses, what the player clicked goes on (Astra review R3).
+ if O.running.auto and shown(GenericTraitFrame) then stop(L["Foliant geöffnet: Automatik pausiert. Bei Bedarf „Jetzt übernehmen“ wählen."]);return end
  local s=O.Read()
  if s.error then stop(s.error);return end
  if s.spec~=O.running.spec or O.Solo()~=O.running.solo then stop(L["Spezialisierung geändert."]);O.Schedule();return end
@@ -189,12 +191,13 @@ function O.Step()
  C_Timer.After(8,function() if O.pending==tx then stop(L["Keine Speicherbestätigung. Bitte den Folianten prüfen."]) end end)
 end
 function O.Apply(manual)
+ if manual and O.running then O.running.auto=nil end
  if O.running or O.pending or (not manual and not O.db.auto) then return end
  if combat() then status(L["Wartet auf das Kampfende."]);return end
  if not manual and shown(GenericTraitFrame) then status(L["Foliant geöffnet: Automatik pausiert. Bei Bedarf „Jetzt übernehmen“ wählen."]);return end
  local spec=O.Player()
  if not spec then status(L["Spezialisierung lädt noch."]);return end
- O.running={spec=spec,solo=O.Solo(),steps=0};O.Step()
+ O.running={spec=spec,solo=O.Solo(),steps=0,auto=not manual or nil};O.Step()
 end
 function O.SelectRole(role)
  if not O.profiles[role] then return false end

@@ -4,10 +4,27 @@ local _, UI, config = ...
 local Style = UI.Style
 -- Tooltips follow the Aurora skin of the Blizzard frames unless it is switched off.
 local skinOn = not (config and config.account and config.account.ui and config.account.ui.blizzardSkin == false)
-local Color = skinOn and NRF.AuroraMenu(Style).Color or Style.Color
+local Color = skinOn and NRF.LookMenu(Style).Color or Style.Color
+local look = skinOn and UI.LookStyle or nil
+local GROUND, EDGE = look and {.055, .059, .047, .96} or Color.inset, look and {.91, .8, .553, .45} or Color.bronze
 local L = UI.L
 local skins = setmetatable({}, {__mode="k"})
 local tooltipNames = {"GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2"}
+if look then
+    for _, name in ipairs({"FriendsTooltip", "GameSmallHeaderTooltip", "GameNoHeaderTooltip", "QuickKeybindTooltip", "SettingsTooltip",
+        "NamePlateTooltip", "ReputationParagonTooltip", "PerksProgramTooltip", "BattlePetTooltip", "FloatingBattlePetTooltip"}) do
+        tooltipNames[#tooltipNames + 1] = name
+    end
+end
+-- All tooltips inherit these font objects, in and out of combat.
+local dressed
+local function dressFonts()
+    if dressed or not look then return end
+    dressed = true
+    for name, size in pairs({GameTooltipHeaderText = 16, GameTooltipText = 14, GameTooltipTextSmall = 12}) do
+        if _G[name] then pcall(look.Face, _G[name], size) end
+    end
+end
 
 function UI.SkinTooltip(tooltip)
     -- Retain the existing native backdrop skin without touching shared fonts or text.
@@ -16,8 +33,8 @@ function UI.SkinTooltip(tooltip)
         if not skin then
             skin = UI.Panel(native, 1, 1)
             skin:SetAllPoints(native)
-            skin:SetBackdropColor(unpack(Color.inset))
-            skin:SetBackdropBorderColor(unpack(Color.bronze))
+            skin:SetBackdropColor(unpack(GROUND))
+            skin:SetBackdropBorderColor(unpack(EDGE))
             skin:EnableMouse(false)
             skins[native] = skin
             native:HookScript("OnShow", UI.SkinTooltip)
@@ -31,6 +48,7 @@ function UI.SkinTooltip(tooltip)
 end
 
 function UI.InstallTooltips()
+    dressFonts()
     for _, name in ipairs(tooltipNames) do UI.SkinTooltip(_G[name]) end
     local spellType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Spell
     if not UI.spellTooltipHooked and spellType and TooltipDataProcessor

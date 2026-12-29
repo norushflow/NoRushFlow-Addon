@@ -6,6 +6,7 @@ local function load(path, env, ...)
 end
 
 -- Model -----------------------------------------------------------------------------------------
+load("Shared/Design.lua", setmetatable({}, {__index = _G}), "NoRushFlow", addon)
 load("Retail/Modules/Kompakt/Model.lua", setmetatable({}, {__index = _G}), "NoRushFlow", addon)
 local Model = assert(addon.KompaktModel)
 
@@ -75,6 +76,10 @@ for _, name in ipairs({"layoutString", "layoutString16x9"}) do
         assert(before ~= nil and Model.GetSetting(new.entries[1], id) == before, "setting " .. id)
     end
 end
+-- Keypad order in both shipped Retail layouts, as in Forever: bar 2 above, bar 3 (F and G) below the main bar.
+for text in source:gmatch("local layoutString[%w]* = %[=%[(.-)%]=%]") do
+    assert(text:find(" 0 1 0 6 0 MainActionBar 0.0 4.0 -1 ", 1, true) and text:find(" 0 2 0 0 6 MainActionBar 0.0 -4.0 -1 ", 1, true))
+end
 -- The ultrawide layout equals the one adjusted by hand in Edit Mode (export of the current game, header
 -- "5 0 51"): every record of that export is reproduced by the rules, only the obsolete system 26 of the
 -- shipped string is not in the export.
@@ -101,6 +106,16 @@ do
             -- The quest tracker is moved in by the minimap's distance from the right edge (deliberate: its right
             -- edge lines up with the minimap's): ultrawide x 1301.3 -> 1285.3.
             if key == "12/-1" and field == 7 then expected = "1285.3" end
+            -- Keypad order since 23.12.2026 (zentrale #29): bar 2 above the main bar, bar 3 below it, stance and pet
+            -- bar above bar 2. The export still has the older order.
+            local place = ({["0/1"] = {"6", "0", "MainActionBar", "0.0", "4.0"}, ["0/2"] = {"0", "6", "MainActionBar", "0.0", "-4.0"},
+                ["0/10"] = {"6", "0", "MultiBarBottomLeft", "0.0", "4.0"}, ["0/11"] = {"8", "2", "MultiBarBottomLeft", "0.0", "4.0"}})[key]
+            if place and field >= 4 and field <= 8 then expected = place[field - 3] end
+            -- Since 26.12.2026 (zentrale #77): bars 1 to 3 with twelve icons, bar 4 upright at the right edge, bar 5 in its former place.
+            if key == "0/3" or key == "0/4" then
+                expected = ({["0/3"] = {"5", "5", "UIParent", "-5.0", "-77.0", "-1", "#$$$%/&''%(#,$"},
+                    ["0/4"] = {"8", "6", "MicroMenuContainer", "-4.0", "0.0", "-1", "##$$%/&%'%(#,$"}})[key][field - 3] or expected
+            elseif (key == "0/0" or key == "0/1" or key == "0/2") and field == 10 then expected = expected:gsub("%%%-", "%%/", 1) end
             assert(ours[field] == expected, key .. " field " .. field .. ": " .. tostring(ours[field])
                 .. " vs " .. tostring(expected))
         end
@@ -258,11 +273,15 @@ local function run(locale, options)
     env._G = env -- the code under test looks frames up by name
     for key, value in pairs(options.globals or {}) do env[key] = value end
     local registered = {}
-    local nrf = setmetatable({Register = function(_, component, fn) registered[#registered + 1] = fn end,
+    local nrf = setmetatable({client = "Retail", Register = function(_, component, fn) if component == "UI" then registered[#registered + 1] = fn end end,
         Inline = function(_, english) return english end}, {__index = addon})
     nrf.Inline = function(german, english) return english end
     nrf.KompaktModel = Model
-    nrf.AuroraMenu = nil
+    local asked = {layout = 0}
+    nrf.AskReload = function() asked.layout = asked.layout + 1 end
+    nrf.ShowDialog = function(...) return env.StaticPopup_Show(...) end
+    load("Shared/Aurora.lua", env, "NoRushFlow", nrf)
+    load("Retail/Modules/Kompakt/Mondstahl.lua", env, "NoRushFlow", nrf)
     for _, path in ipairs({"Retail/Modules/Kompakt/Core.lua", "Retail/Modules/Kompakt/Shape.lua", "Retail/Modules/Kompakt/Skin.lua"}) do
         load(path, env, "NoRushFlow", nrf)
     end
@@ -289,7 +308,7 @@ local function run(locale, options)
         Foreign = function(frame, action) local ok, err = pcall(action, frame); if not ok and os.getenv("NRF_DBG") then print("foreign:", err) end; return ok, err end}
     for _, fn in ipairs(registered) do fn("NoRushFlow", UI, {account = account, character = {}}) end
     calls.character = {}
-    return UI, account.ui, {calls = calls, fonts = fonts, reloads = function() return reloads end, messages = messages, families = families, nrf = nrf, popups = env.StaticPopupDialogs, updates = updates, env = env}
+    return UI, account.ui, {calls = calls, fonts = fonts, asked = asked, reloads = function() return reloads end, messages = messages, families = families, nrf = nrf, popups = env.StaticPopupDialogs, updates = updates, env = env}
 end
 
 local UI, saved, probe = run("deDE", {previous = "Modern"})
@@ -304,7 +323,7 @@ assert(saved.kompakt.enabled == false and saved.auroraVariant == "dark" and save
 -- The switch and the look choice are gone.
 assert(UI.Kompakt.Switch == nil and UI.Kompakt.ChooseLook == nil and probe.nrf.KompaktSwitch == nil
     and probe.nrf.KompaktChooseLook == nil)
--- `/nrf ui kompakt on` (and `layout`) rebuilds the own layout from the shipped one, then the reload button.
+-- `/nrf ui kompakt on` (and `layout`) rebuilds the own layout from the shipped one, then asks for /reload.
 UI, saved, probe = run("deDE", {previous = "Modern"})
 K = UI.Kompakt
 K.Command("layout")
@@ -315,12 +334,8 @@ assert(spec.template() and spec.template() == Model.KompaktLayout(UI.GetEditLayo
 assert(probe.calls.completed == 1)
 assert(K.LayoutSpec().name == "NoRushFlow")
 assert(Model.LAYOUT_NAME == "NoRushFlow" and Model.IsLegacyLayout("Aurora Kompakt") and not Model.IsLegacyLayout("NoRushFlow"))
--- No reload from the timer path (blocked by the client): only the button of the follow-up dialog reloads.
-assert(probe.reloads() == 0, "no automatic reload after the layout change")
-local ready = probe.popups.NORUSHFLOW_KOMPAKT_RELOAD
-assert(ready and ready.OnAccept and ready.button2)
-ready.OnAccept()
-assert(probe.reloads() == 1)
+-- No reload of our own at all (blocked by the client, zentrale #80): the player gets the one button.
+assert(probe.reloads() == 0 and probe.asked.layout == 1 and probe.popups.NORUSHFLOW_KOMPAKT_RELOAD == nil)
 -- `off` no longer exists: it only prints the help.
 UI, saved, probe = run("deDE", {activeLayout = "Aurora Kompakt"})
 local before = #probe.messages
@@ -337,9 +352,7 @@ assert(failedCalls == 2 and probe.reloads() == 0)
 -- Unknown screen: the UI still loads, without a layout of its own.
 UI, saved, probe = run("deDE", {noTemplate = true})
 UI.Kompakt.Apply(true)
-assert(probe.reloads() == 0 and #probe.calls.specs == 0)
-probe.popups.NORUSHFLOW_KOMPAKT_RELOAD.OnAccept()
-assert(probe.reloads() == 1)
+assert(probe.reloads() == 0 and #probe.calls.specs == 0 and probe.asked.layout == 1)
 UI, saved, probe = run("deDE")
 K = UI.Kompakt
 K.Command("font 16")
@@ -369,11 +382,15 @@ end
 -- Active: bar 4 fades with the mouse, the Transmog badge goes under the minimap.
 do
     local alpha, over, points = 1, false, {}
+    local pointerX, focus, pad = 0, nil, false
     local bar4 = {IsForbidden = function() return false end, IsMouseOver = function() return over end,
         GetAlpha = function() return alpha end, SetAlpha = function(_, value) alpha = value end}
     local badge = {ClearAllPoints = function() points = {} end, SetPoint = function(_, ...) points[#points + 1] = {...} end,
         SetHeight = function() end, SetScale = function() end, GetRegions = function() return end}
-    UI, saved, probe = run("deDE", {ui = {kompakt = {enabled = true}}, bar4 = bar4, minimap = stub(), globals = {UIParent = stub()}})
+    UI, saved, probe = run("deDE", {ui = {kompakt = {enabled = true}}, bar4 = bar4, minimap = stub(), globals = {UIParent = stub(),
+        GetCursorPosition = function() return pointerX, 0 end,
+        GetCurrentKeyBoardFocus = function() return focus end,
+        C_GamePad = {IsEnabled = function() return pad end}}})
     probe.nrf.Transmog = {badge = badge}
     assert(probe.nrf.PlaceTransmogBadge == UI.Kompakt.PlaceTransmog)
     UI.Kompakt.PlaceTransmog()
@@ -381,10 +398,66 @@ do
         and points[2][3] == "BOTTOMRIGHT" and points[1][5] == points[2][5] and points[1][2] == points[2][2],
         "badge as wide as the map, under it, edges in line")
     for _ = 1, 20 do for _, update in ipairs(probe.updates) do update(nil, .06) end end
-    assert(alpha == 0, "faded out without the mouse")
+    assert(alpha == 1, "keyboard only: leave visible until mouse movement")
+    local function advance()
+        for _=1,20 do for _,update in ipairs(probe.updates) do update(nil, .06) end end
+    end
+    pointerX = 10
+    advance()
+    assert(alpha == 0, "faded out away from the bar")
+    focus = {}
+    advance()
+    assert(alpha == 1, "keyboard focus")
+    focus, pad = nil, true
+    advance()
+    assert(alpha == 1, "gamepad")
+    pad, saved.alwaysShowSideBars = false, true
+    advance()
+    assert(alpha == 1, "always visible setting")
+    saved.alwaysShowSideBars = nil
+    advance()
+    assert(alpha == 0, "option can be reversed")
     over = true
     for _ = 1, 10 do for _, update in ipairs(probe.updates) do update(nil, .06) end end
     assert(alpha == 1, "visible under the mouse")
+    alpha, over = .65, false
+    advance()
+    assert(alpha == 0)
+    probe.env.GetCursorPosition=nil
+    advance()
+    assert(alpha == .65, "missing input API restores the original opacity")
+    probe.env.GetCursorPosition=function() return 91,0 end
+    bar4.IsProtected=function() return true end
+    advance()
+    assert(alpha == .65, "no changes to protected bars")
+end
+
+-- Only the hairline is ours. Keep the native icon, timer and harmful border.
+do
+    local function part()
+        local f={made={}, IsForbidden=function() return false end, IsProtected=function() return false end}
+        function f:CreateTexture()
+            local t={SetPoint=function() end, SetWidth=function() end, SetHeight=function() end,
+                SetColorTexture=function(self,...) self.rgba={...} end}
+            self.made[#self.made+1]=t
+            return t
+        end
+        return f
+    end
+    local micro, buff, harm, secure=part(),part(),part(),part()
+    secure.IsProtected=function() return true end
+    local icon={SetTexCoord=function() end, SetTexture=function() error("icon replaced") end}
+    buff.Icon, harm.Icon, micro.Icon=icon,icon,icon
+    local border={SetAlpha=function() error("dispel colour replaced") end}
+    harm.Border=border
+    UI, saved, probe=run("deDE",{ui={},globals={
+        BuffFrame={auraFrames={buff}},DebuffFrame={auraFrames={harm}},
+        CharacterMicroButton=micro,AchievementMicroButton=secure}})
+    UI.Kompakt.ApplySkin()
+    UI.Kompakt.ApplySkin()
+    assert(#buff.made==4 and #micro.made==4 and #harm.made==0 and #secure.made==0)
+    assert(micro.Icon==icon and buff.Icon==icon and harm.Border==border)
+    same(micro.made[1].rgba, UI.Kompakt.pal.rim)
 end
 
 -- Active: the tooltip health bar is a thin line inside the lower edge, only for unit tooltips.
@@ -481,155 +554,15 @@ do
     assert(frame == map and y == 0, "meters not loaded: left of the minimap")
 end
 
--- Active: chat windows, tabs and the input line are plates with cut corners, Blizzard's green surface stays
--- invisible, the active tab gets an accent line; the chat settings of the player are not written.
-do
-    local function chatFrame(shown)
-        local texts = {}
-        local frame = stub()
-        frame.IsShown = function() return shown end
-        frame.CreateTexture = function() texts[#texts + 1] = stub(); return texts[#texts] end
-        frame.textures = texts
-        return frame
-    end
-    local function tabFrame(clicks)
-        local underline = {shown = nil}
-        for _, method in ipairs({"SetPoint", "SetHeight", "SetColorTexture", "Hide"}) do
-            underline[method] = function(self) return self end
-        end
-        underline.SetShown = function(self, value) self.shown = value end
-        local tab = stub()
-        tab.CreateTexture = function() return underline end
-        tab.HookScript = function(_, kind, fn) if kind == "OnClick" then clicks[#clicks + 1] = fn end end
-        return tab, underline
-    end
-    local clicks = {}
-    local frame1, frame2 = chatFrame(true), chatFrame(false)
-    local tab1, line1 = tabFrame(clicks)
-    local tab2, line2 = tabFrame(clicks)
-    -- Old Blizzard textures of the tab: a border piece, the whisper glow (must keep working), the conversation icon.
-    local function oldTexture(name)
-        local t = {alpha = 1, name = name}
-        t.SetAlpha = function(self, value) self.alpha = value end
-        t.SetVertexColor = function() end
-        t.IsObjectType = function(_, kind) return kind == "Texture" end
-        t.GetName = function(self) return self.name end
-        return t
-    end
-    local border, glow, icon = oldTexture(nil), oldTexture("ChatFrame1TabGlow"), oldTexture("ChatFrame1TabConversationIcon")
-    tab1.GetRegions = function() return border, glow, icon end
-    local boxBorder = oldTexture(nil)
-    local box1 = stub()
-    box1.GetRegions = function() return boxBorder end
-    local surface = {alpha = .5, SetAlpha = function(self, value) self.alpha = value end}
-    local writes = 0
-    local plates = {}
-    UI, saved, probe = run("deDE", {ui = {kompakt = {enabled = true}}, globals = {
-        ChatFrame1EditBox = box1,
-        NUM_CHAT_WINDOWS = 2, ChatFrame1 = frame1, ChatFrame2 = frame2, ChatFrame1Tab = tab1, ChatFrame2Tab = tab2,
-        ChatFrame1Background = surface, SELECTED_CHAT_FRAME = frame1,
-        FCF_SetWindowAlpha = function() writes = writes + 1 end,
-        CreateColor = function(r, g, b, a) return {r, g, b, a} end}})
-    local shape = probe.nrf.KompaktShape
-    local realPlate = shape.Plate
-    shape.Plate = function(frame, opts)
-        local plate = realPlate(frame, opts)
-        plates[#plates + 1] = {frame = frame, opts = opts, plate = plate}
-        return plate
-    end
-    UI.Kompakt.ApplySkin()
-    assert(#(UI.Kompakt.skinErrors or {}) == 0, tostring((UI.Kompakt.skinErrors or {})[1]))
-    -- Old Blizzard borders: invisible and held there; the whisper glow and the conversation icon stay alone.
-    assert(border.alpha == 0 and boxBorder.alpha == 0, "old tab / input line texture hidden")
-    border:SetAlpha(1)
-    assert(border.alpha == 0, "old texture stays hidden")
-    assert(glow.alpha == 1 and icon.alpha == 1, "whisper glow and conversation icon untouched")
-    assert(surface.alpha == 0, "Blizzard surface invisible")
-    surface:SetAlpha(1) -- the game re-applies the window opacity
-    assert(surface.alpha == 0, "stays invisible")
-    local byFrame = {}
-    for _, entry in ipairs(plates) do byFrame[entry.frame] = byFrame[entry.frame] or {}; table.insert(byFrame[entry.frame], entry) end
-    for _, frame in ipairs({frame1, frame2}) do
-        local entry = byFrame[frame] and byFrame[frame][1]
-        assert(entry and entry.opts.corners == "tl,br" and entry.opts.cut >= 8 and entry.opts.border, "window plate with cut corners")
-    end
-    for _, tab in ipairs({tab1, tab2}) do
-        local entry = byFrame[tab] and byFrame[tab][1]
-        assert(entry and entry.opts.corners == "tl,tr", "tab plate: top corners cut")
-    end
-    -- The first tab starts where the slant of the window plate ends: its left edge lies at least one corner cut
-    -- from the window's left edge (the plate's outset[1] is how far it reaches left of the frame; negative = inside).
-    do
-        local window, tab = byFrame[frame1][1].opts, byFrame[tab1][1].opts
-        local windowLeft, tabLeft = -window.outset[1], -tab.outset[1]
-        assert(tabLeft - windowLeft >= window.cut, "first tab starts after the corner cut: " .. (tabLeft - windowLeft) .. " vs " .. window.cut)
-        assert(byFrame[tab2][1].opts.outset[1] == 0, "the other tabs follow the first one")
-    end
-    -- The game's first tab sits 4 px left of the frame: the measured offset puts the plate at the end of the slant.
-    do
-        local holder = byFrame[tab1][1].plate.holder
-        local set = {}
-        holder.ClearAllPoints = function() set = {} end
-        holder.SetPoint = function(_, ...) set[#set + 1] = {...} end
-        tab1.GetLeft, frame1.GetLeft = function() return 37 end, function() return 41 end
-        tab1.GetEffectiveScale, frame1.GetEffectiveScale = function() return 1 end, function() return 1 end
-        clicks[1]() -- re-measures
-        assert(set[1] and set[1][1] == "TOPLEFT" and set[1][2] == tab1 and set[1][3] == "TOPLEFT" and set[1][4] == 8 and set[1][5] == -3,
-            "first tab plate: tab left + (frame - tab) + (cut - overhang) = 8; got " .. tostring(set[1] and set[1][4]))
-        -- Measured against the window plate: left edge of the tab plate (frame - 4 + 8 = frame + 4) is a corner cut after the window's (frame - 6).
-        assert((41 - 4 + set[1][4]) - (41 - 6) >= byFrame[frame1][1].opts.cut, "tab starts where the slant ends")
-        tab1.GetLeft, frame1.GetLeft = nil, nil
-    end
-    assert(byFrame[box1] and byFrame[box1][1].opts.corners == "tl,br", "input line plate")
-    assert(line1.shown == true and line2.shown == false, "active tab underlined")
-    assert(#clicks == 2)
-    -- Selecting the other tab moves the line.
-    probe.env.SELECTED_CHAT_FRAME = frame2
-    clicks[1]()
-    assert(line1.shown == false and line2.shown == true, "line follows the selected tab")
-    assert(writes == 0, "no chat setting written")
-    -- A second pass adds no second plate to any frame.
-    local count = #plates
-    UI.Kompakt.ApplySkin()
-    assert(#plates == count, "no duplicate plates on rebuild: " .. #plates .. " vs " .. count)
-end
-
--- A plate that fails to build never stops the rest of the chat skin and is not retried (no half plates piling up).
-do
-    local function chatFrame()
-        local frame = stub()
-        frame.IsShown = function() return true end
-        return frame
-    end
-    local frame1, frame2 = chatFrame(), chatFrame()
-    local tab1, tab2, box1 = stub(), stub(), stub()
-    local surface = {alpha = .5, SetAlpha = function(self, value) self.alpha = value end}
-    UI, saved, probe = run("deDE", {ui = {kompakt = {enabled = true}}, globals = {
-        NUM_CHAT_WINDOWS = 2, ChatFrame1 = frame1, ChatFrame2 = frame2, ChatFrame1Tab = tab1, ChatFrame2Tab = tab2,
-        ChatFrame1EditBox = box1, ChatFrame1Background = surface, SELECTED_CHAT_FRAME = frame1,
-        CreateColor = function(r, g, b, a) return {r, g, b, a} end}})
-    local shape = probe.nrf.KompaktShape
-    local realPlate, built, attempts = shape.Plate, {}, 0
-    shape.Plate = function(frame, opts)
-        attempts = attempts + 1
-        if frame == frame1 then error("boom") end -- the first window's plate fails every time
-        built[frame] = (built[frame] or 0) + 1
-        return realPlate(frame, opts)
-    end
-    UI.Kompakt.ApplySkin()
-    assert(surface.alpha == 0, "surface still hidden although a plate failed")
-    assert(built[frame2] == 1 and built[tab1] == 1 and built[tab2] == 1 and built[box1] == 1, "the other elements were built")
-    assert(#UI.Kompakt.skinErrors >= 1 and UI.Kompakt.skinErrors[1]:find("boom"), "error recorded")
-    local before = attempts
-    UI.Kompakt.ApplySkin()
-    assert(attempts == before, "failed plates are not retried, built ones not doubled: " .. attempts .. " vs " .. before)
-end
+-- Chat coverage runs through the real TOC in retail_chat_probe.lua.
 
 -- Active: action slots: icon, selection, highlight, pressed and cooldown all sit on exactly the slot area, the selection is
 -- gold; nothing is anchored in combat.
 do
     local function texture(atlas)
         local t = {atlas = atlas, points = {}}
+        t.IsForbidden = function() return false end
+        t.CanChangeProtectedState = function() return true end
         t.GetAtlas = function(self) return self.atlas end
         t.SetAllPoints = function(self, target) self.points = {all = target} end
         t.SetTexture = function(self, file) self.file = file; self.atlas = nil end
@@ -651,6 +584,7 @@ do
         slot.GetPushedTexture = function(self) return self.pushed end
         slot.GetNormalTexture = function() return nil end
         slot.IsForbidden = function() return false end
+        slot.CanChangeProtectedState = function() return true end
         slot.cooldown = stub()
         slot.cooldown.points = {}
         slot.cooldown.SetAllPoints = function(self, target) self.points = {all = target} end
@@ -709,21 +643,40 @@ do
     slot.on = true
     slot:UpdateState()
     assert(slot.checked.points.all == slot, "refitted after a state update")
+    -- Zentrale #13: the client updates the state of all 96 buttons several times a second. No new tables per button.
+    do
+        local function quiet() end
+        for _, part in ipairs({slot.icon, slot.checked, slot.highlight, slot.pushed, slot.Flash, slot.cooldown}) do
+            part.SetAllPoints, part.SetColorTexture, part.SetBlendMode = quiet, quiet, quiet
+        end
+        if jit then jit.off() end
+        slot:UpdateState()
+        collectgarbage() collectgarbage("stop")
+        local size = collectgarbage("count")
+        for _ = 1, 1000 do slot:UpdateState() end
+        local grown = collectgarbage("count") - size
+        collectgarbage("restart")
+        assert(grown < 20, "state update leaves memory behind: " .. grown .. " KB for 1,000 updates")
+        for _, part in ipairs({slot.icon, slot.checked, slot.highlight, slot.pushed, slot.Flash}) do
+            part.SetAllPoints = function(self, target) self.points = {all = target} end
+        end
+    end
     probe.env.InCombatLockdown = function() return true end
     slot.checked.atlas = "checked"; slot.checked.points = {}
     slot:UpdateState()
     assert(slot.checked.points.all == nil, "nothing anchored in combat")
 end
 
--- Group card: role mark and name share a row of fixed height (an empty role text has none of its own, and the name,
--- anchored to its middle, rose into the class colour strip for damage dealers). A source guard: the real frames need the game.
+-- A blank role must keep the same height as a visible tank or healer mark.
+-- Scope the source check to the shared builder for real and preview cards.
 do
     local file = assert(io.open("Retail/Modules/UnitFrames/Units.lua", "r"))
     local source = file:read("*a")
     file:close()
-    local block = source:match("Card: role mark and name left on the top row.-Level and name share")
-    assert(block and block:find("SetHeight(row)", 1, true) and block:find('SetJustifyV("MIDDLE")', 1, true)
-        and block:find('SetPoint("LEFT", frame.role, "RIGHT"', 1, true), "group card: name row has a fixed height")
+    local block = source:match("function UI%.CreateRaidCard%(.-\nend")
+    assert(block and block:find('frame.role:SetHeight(row)', 1, true) and block:find('frame.name:SetHeight(row)', 1, true)
+        and block:find('frame.role:SetJustifyV("MIDDLE")', 1, true) and block:find('frame.name:SetJustifyV("MIDDLE")', 1, true)
+        and block:find('SetPoint("LEFT", frame.role, "RIGHT"', 1, true), "raid card: name row has a fixed height")
 end
 
 -- Hand offset of the group column and the raid grid: `/nrf ui kompakt gruppe`. Parsing, storing, combat lock.
@@ -794,6 +747,9 @@ do
         t.SetVertexColor = function(self, ...) self.color = {...} end
         t.SetTexture = function(self, file) self.file = file end
         t.SetSize, t.SetPoint = function() end, function() end
+        t.SetColorTexture = function(self, ...) self.rgb = {...} end
+        t.SetHeight, t.SetAllPoints = function() end, function() end
+        t.SetWidth = t.SetHeight
         t.GetAtlas = function(self) return self.atlas end
         t.SetSnapToPixelGrid, t.SetTexelSnappingBias = function() end, function() end
         return t
@@ -811,7 +767,11 @@ do
     end
     local function header(button)
         local head = {MinimizeButton = button, IsForbidden = function() return false end}
-        head.CreateTexture = function() return picture() end
+        head.layers = {}
+        head.CreateTexture = function(self)
+            self.layers[#self.layers+1]=picture()
+            return self.layers[#self.layers]
+        end
         head.SetCollapsed = function() end
         return head
     end
@@ -826,6 +786,11 @@ do
     for _, button in ipairs({containerButton, moduleButton}) do
         assert(button.normal.alpha == 0 and button.pushed.alpha == 0 and button.highlight.alpha == 0, "the game's fold pictures are invisible")
     end
+    UI.Kompakt.ApplySkin()
+    assert(#containerHead.layers==5 and #moduleHead.layers==2, "outer cap once; one plate and rule for each heading")
+    same(moduleHead.layers[1].rgb, UI.Kompakt.pal.section)
+    same(containerHead.layers[1].rgb, UI.Kompakt.pal.header)
+    same(moduleHead.layers[2].rgb, UI.Kompakt.pal.rim)
     local containerGlyph, moduleGlyph = glyphOf(containerButton), glyphOf(moduleButton)
     assert(containerGlyph and containerGlyph.file:find("Glyph-minus", 1, true), "container: open -> minus")
     assert(moduleGlyph and moduleGlyph.file:find("Glyph-plus", 1, true), "section starting folded -> plus")
@@ -843,69 +808,7 @@ do
     assert(count == 1, "the glyph is built once")
 end
 
--- Active: every chat button (menu, channels, contacts, voice, scroll) gets a drawn glyph on a plate of the same
--- size; the contacts button moves to the bottom of the button column and its count stays readable.
-do
-    local function chatButton(width)
-        local normal = {alpha = 1, color = nil}
-        normal.SetAlpha = function(self, value) self.alpha = value end
-        normal.SetVertexColor = function(self, ...) self.color = {...} end
-        local button = stub()
-        button.GetNormalTexture = function() return normal end
-        button.hooks = {}
-        button.HookScript = function(self, script, fn) self.hooks[script] = fn end
-        button.IsForbidden = function() return false end
-        button.GetWidth = function() return width end
-        button.GetHeight = function() return width end
-        return button, normal
-    end
-    local menu, menuTexture = chatButton(32)
-    local channels = chatButton(32)
-    local scroll, scrollTexture = chatButton(32)
-    local contacts = chatButton(28)
-    local mute, deafen = chatButton(24), chatButton(24)
-    local points = {}
-    contacts.ClearAllPoints = function() points = {} end
-    contacts.SetPoint = function(_, ...) points[#points + 1] = {...} end
-    local count = stub()
-    local countPoints = {}
-    count.ClearAllPoints = function() countPoints = {} end
-    count.SetPoint = function(_, ...) countPoints[#countPoints + 1] = {...} end
-    contacts.FriendCount = count
-    local friendsPicture = {alpha = 1, IsObjectType = function(_, kind) return kind == "Texture" end}
-    friendsPicture.SetAlpha = function(self, value) self.alpha = value end
-    contacts.FriendsButton = friendsPicture
-    local strip = stub()
-    local glyphs, plates = {}, {}
-    UI, saved, probe = run("deDE", {ui = {kompakt = {enabled = true}}, globals = {ChatFrameMenuButton = menu,
-        ChatFrameChannelButton = channels, ChatFrame1ButtonFrameUpButton = scroll, QuickJoinToastButton = contacts,
-        ChatFrameToggleVoiceMuteButton = mute, ChatFrameToggleVoiceDeafenButton = deafen, ChatFrame1ButtonFrame = strip}})
-    local shape = probe.nrf.KompaktShape
-    local realGlyph, realPlate = shape.Glyph, shape.Plate
-    shape.Glyph = function(button, kind, ...) glyphs[button] = kind; return realGlyph(button, kind, ...) end
-    shape.Plate = function(frame, opts) plates[frame] = opts; return realPlate(frame, opts) end
-    UI.Kompakt.ApplySkin()
-    assert(glyphs[menu] == "bubble" and glyphs[channels] == "channels" and glyphs[scroll] == "up", "glyphs")
-    assert(glyphs[contacts] == "contacts" and glyphs[mute] == "mic" and glyphs[deafen] == "headset", "contacts and voice glyphs")
-    for _, kind in ipairs({"contacts", "mic", "headset", "up", "down", "bottom"}) do
-        assert(shape.GLYPHS[kind] and #shape.GLYPHS[kind] >= 2, kind)
-    end
-    assert(menuTexture.alpha == 0 and scrollTexture.alpha == 0, "pictures hidden")
-    assert(friendsPicture.alpha == 0, "picture of the contacts button hidden")
-    assert(plates[menu] and plates[menu].corners == "tl,br" and plates[scroll] and plates[scroll].corners == "tl,br")
-    -- Same plate size: a 32 px button shrinks by 4 on every side, a 28 px one by 2, a 24 px one stays.
-    assert(plates[menu].outset[1] == -4 and plates[contacts].outset[1] == -2 and plates[mute].outset[1] == 0, "plates all 24 px")
-    assert(menu.hooks.OnEnter and menu.hooks.OnLeave, "hover look")
-    menu.hooks.OnEnter(); menu.hooks.OnLeave()
-    -- Contacts: under the button column, count on the lower right of the glyph.
-    assert(#points == 1 and points[1][1] == "TOP" and points[1][2] == strip and points[1][3] == "BOTTOM", "contacts at the column bottom")
-    assert(countPoints[1] and countPoints[1][1] == "CENTER" and countPoints[1][2] == contacts, "friend count on the symbol")
-    -- In combat nothing is moved.
-    points = {}
-    probe.env.InCombatLockdown = function() return true end
-    UI.Kompakt.ApplySkin()
-    assert(#points == 0, "no move in combat")
-end
+-- Chat coverage runs through the real TOC in retail_chat_probe.lua.
 
 -- Active: Blizzard's own cast bar and the landing page orb stay invisible (alpha locked), and come
 -- back untouched when the preset is off.
@@ -935,8 +838,10 @@ end
 -- Active: font family per alphabet, plain fallbacks, skin survives missing Blizzard frames.
 UI, saved, probe = run("ruRU", {ui = {kompakt = {enabled = true}}})
 K = UI.Kompakt
-same(K.pal.accent, gold.mint); same(K.pal.rim, gold.rim)
-same(UI.Style.Color.border, gold.rim)
+same(K.pal.accent, {181/255,197/255,210/255,1})
+same(K.pal.rim, {65/255,76/255,89/255,1})
+same(UI.Style.Color.border, K.pal.rim)
+same(K.pal.violet, gold.mint); same(K.pal.channel, gold.info); same(K.pal.empower, gold.amber)
 assert(K.active and K.Size("name") == 16 and K.Size("group") == 13)
 local region = stub()
 assert(K.Font(region, 14, "") == region)
@@ -953,8 +858,10 @@ for _, member in ipairs(members) do
 end
 assert(K.FontFile() and K.FontFile():find("Fira", 1, true))
 assert(#probe.fonts == 1 and probe.fonts[1] == K.FontFile(), "HUD font follows the preset")
-assert(UI.Style.Color.background[1] < .05 and UI.Style.Color.border[4] == K.pal.rim[4] and UI.Style.Color.gold[1] == .94,
-    "quiet surfaces, other colours kept")
+same(UI.Style.Color.background, {18/255, 25/255, 34/255, .94})
+same(UI.Style.Color.gold, K.pal.ink)
+same(UI.Style.Color.danger, K.pal.danger)
+same(UI.Style.Color.warning, K.pal.warning)
 K.ApplySkin() -- no Blizzard frames in this environment: must neither raise nor change anything
 K.StyleLayout()
 
@@ -972,3 +879,12 @@ UI.Kompakt.Font(text, 12, "")
 assert(text.styleFallback and UI.Kompakt.FontFile() == nil and UI.Kompakt.FontName(12, "") == nil)
 
 print("test_kompakt: ok")
+
+-- Zentrale #28: the target's cast bar and the target of target keep a clear gap.
+do
+    local function text(path) local file=assert(io.open(path,"r")) local body=file:read("*a") file:close() return body end
+    local height=tonumber(text("Retail/Modules/Castbars.lua"):match("KOMPAKT_HEIGHT, KOMPAKT_TRACK = (%d+)"))
+    local gap=tonumber(text("Retail/Modules/HUD/Layout.lua"):match('UI%.targetCast, "BOTTOM", UI%.target, "TOP", 0, (%d+)'))
+    local tot=tonumber(text("Retail/Modules/UnitFrames/Units.lua"):match('UI%.targettarget:SetPoint%("BOTTOMRIGHT", UI%.target, "TOPRIGHT", 0, (%d+)'))
+    assert(tot-gap-height>=6,"target of target overlaps the cast bar")
+end

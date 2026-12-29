@@ -1,352 +1,315 @@
 local _, Project = ...
-Project.Register("Forever", "NRF", function(...)
-local _, NRF = ...
-local L = NRF.L
-local B = {}; NRF.Bars = B
+Project.Register("Forever", "NRF", function(_, NRF)
+-- Only the bear-specific Feral Charge interrupts. Strider Kick boosts speed, Disengage only drops threat.
+-- util: situational spells that also get a free slot next to the keypad, most important first. late: damage and healing
+-- that only needs one while neither F nor G casts it. calm: outside of fights, last (zentrale #52).
+NRF.Bars.Tartarus.skills = {
+    WARRIOR = {kick={6552,72}, stun={12809}, control={5246}, move={100,20252}, taunt={355,694,1161}, heal={402927},
+        def={871,12975,2565,18499,20230}, cd={1329555,12328,2687,1719,12292},
+        core={23922,12294,23881,78,7386,1310222,5308,6572,7384,1715,676,772,1240193,6343,1160,845,1680}, click={6673},
+        util={5246,12323,20252,72,676,1161,694,18499,2565,20230,1715,6343,1160},
+        late={5308,7384,6572,1680,845,1240193,7386,12294,1310222,772}},
+    PALADIN = {stun={853}, control={20066,2878}, direct={19750,635}, def={1311015,498,20925,642,633,1022,6940},
+        cd={20216,1310994,1310911,1310897,1328548}, core={679,20271,1311606,1044,24275,879,407632,26573},
+        click={19740,19742,20217,465,19746},
+        util={633,1022,1044,6940,642,20066,2878,4987,1152,20164,2812,20925,25780},
+        late={24275,879,26573,407632,20271,19742}, calm={7328}},
+    HUNTER = {stun={19577}, control={19503,1499,1513}, move={5118,1317257}, def={19263,5384}, cd={3045,19574},
+        core={1293241,2973,3044,19434,2974,5116,1310687,1495,19306,1978,136,3674,1130,2643},
+        click={1299346,13165,409580,13163},
+        util={1499,19503,5116,2974,13809,13813,13795,781,1513,1543,19801,20736,3034,3043,1510,136,982},
+        late={13165,13163,409580,1299346,2643,1495,2973,3044,3674,19434,1310687,19306}, calm={883}},
+    ROGUE = {kick={1766}, stun={408,1833}, control={1776,2094}, move={2983}, def={5277,1856},
+        cd={14177,13750,14185,13877,14183},
+        core={399956,16511,1752,2098,1943,5171,1316709,1329283,14278,14251,53,1784,1966,438040,8647,1776,2094},
+        util={2094,1776,6770,1833,8676,703,1725,1966,1784,14278,8647,1856},
+        late={14251,1943,1329283,438040,53,2098}},
+    PRIEST = {kick={15487}, control={1277455,8122,1277331,9484}, direct={2061,2060,2054,2050},
+        heal={13908,139,401859,1277370,596}, def={17,1277462,2651,586}, cd={10060,14751,15286,401977},
+        core={402174,15407,8092,585,14914,589,1309595}, click={1243,14752,588,6346},
+        util={8122,9484,1277331,586,527,528,552,13908,605,8129,976},
+        late={6346,1309595,589,14914}, calm={1706,453,2006}},
+    SHAMAN = {kick={8042}, move={2645}, direct={8004,331}, heal={408521,1064,5394}, def={8177,8143,8071,5730},
+        cd={16166,425336,16188,16190}, core={17364,403,8056,8050,2484,421,3599,36936},
+        click={324,408510,8232,8024,8017},
+        util={2484,8143,5730,8071,5394,370,526,2870,8166,8170,3599,36936,8075,8512,5675,8190,408341,8835},
+        late={408510,8050,8056,421}, calm={546,2008}},
+    MAGE = {kick={2139}, control={118,122}, move={1953}, def={11426,11958,1463,543,6143},
+        cd={12042,11129,12043,12472,12051,11113}, core={400574,116,133,1312002,2136,5143,1326079,2948,11366,401502,120,1449},
+        click={1459,168,7302,6117},
+        util={122,120,475,11958,543,6143,10,2120},
+        late={1449,11366,2948,2136}, calm={130,604,1008}},
+    WARLOCK = {control={6789,5782,5484,710}, def={6229,19028}, cd={18288,18708,1225228},
+        core={1316697,412758,686,172,1454,348,980,689,1120,17877,1293817,18265,1714,18223,5676,6353,755,5782}, click={706,687,6201},
+        util={5782,5484,710,1714,702,704,440892,18223,1120,689,755,1454,5138,1949,5740,603},
+        late={17877,6353,5676,1293817,348,6201,686}, calm={1098,693,698,5697}},
+    DRUID = {kick={16979}, stun={5211,9005}, control={339,2637}, move={1850,783}, taunt={6795,5209},
+        direct={8936,5185}, heal={774,18562,408120}, def={22812,22842,16689}, cd={17116,29166,740,1322605},
+        core={1328617,407995,6807,1082,1079,1328618,5176,2912,8921,1822,770,5570,5221,20484,779,99,339},
+        click={1126,467},
+        util={2637,339,9005,18562,2782,2893,8946,29166,20484,770,2908,16914,740,5229},
+        late={8921,2912,5176}, calm={437138}},
+}
+NRF.Bars.Tartarus.cleanse = {
+    [4987]=true, [1152]=true, [527]=true, [552]=true, [528]=true, [526]=true, [2870]=true,
+    [8166]=true, [8170]=true, [475]=true, [2782]=true, [2893]=true, [8946]=true, [19801]=true, [370]=true,
+}
+NRF.Bars.Tartarus.stealth = {[1833]=true, [9005]=true, [14183]=true}
+NRF.Bars.Tartarus.keepOnly = {[1776]="core", [2094]="core", [5782]="core", [339]="core"}
+NRF.Bars.Tartarus.area = {
+    [1161]=true, [6343]=true, [1160]=true, [845]=true, [1680]=true, [407632]=true, [2643]=true,
+    [596]=true, [5394]=true, [8071]=true, [5730]=true, [11113]=true,
+    [120]=true, [1449]=true, [5209]=true, [779]=true, [99]=true,
+    [5246]=true, [12292]=true, [26573]=true, [13877]=true, [1277455]=true, [8122]=true,
+    [1064]=true, [8143]=true, [16190]=true, [2484]=true, [421]=true, [122]=true,
+    [5484]=true, [408120]=true, [740]=true,
+}
 
--- Geschützte Werte niemals indexieren, vergleichen oder formatieren.
-function B.Public(v) return not (issecretvalue and issecretvalue(v)) end
-function B.Number(v) return B.Public(v) and type(v)=="number" and v==v end
-function B.Text(v) return B.Public(v) and type(v)=="string" and v~="" end
-function B.Table(v) return B.Public(v) and type(v)=="table" end
-function B.Call(fn,...)
-    if type(fn)~="function" then return nil end
-    local ok,a,b,c=pcall(fn,...)
-    if ok and B.Public(a) and B.Public(b) and B.Public(c) then return a,b,c end
-end
-function B.Context()
-    local label,class=B.Call(UnitClass,"player")
-    if not B.Text(class) then return end
-    local name,realm=B.Call(UnitFullName,"player")
-    if not B.Text(realm) then realm=B.Call(GetRealmName) end
-    return class,B.Text(name) and (name..(B.Text(realm) and ("-"..realm) or "")) or nil,
-        B.Text(label) and label or class
-end
-
--- Alle Leistenplätze 1-180: Hauptleiste mit beiden Seiten, Leisten 2-5,
--- Klassen-/Haltungsleisten 73-120 sowie Leisten 6-8 (145-180). Besitz- und
--- reservierte Plätze 121-144 werden mitgespeichert, aber nie geschrieben.
-local clientMax=180
-if B.Number(NUM_ACTIONBAR_SLOTS) and NUM_ACTIONBAR_SLOTS>=1 then
-    clientMax=math.min(180,math.floor(NUM_ACTIONBAR_SLOTS))
-end
-B.limit=clientMax
-B.slots={}
-for slot=1,clientMax do B.slots[#B.slots+1]=slot end
-function B.ValidSlot(slot)
-    return B.Number(slot) and slot%1==0 and slot>=1 and slot<=B.limit
-end
--- Besitz-/reservierte Plätze sind nicht setzbar: nur lesen, nie schreiben.
-function B.Settable(slot)
-    return B.ValidSlot(slot) and (slot<=120 or slot>=145)
-end
-
--- Speichern und Laden nur außerhalb von Kampf und Sonderleisten.
-local specialBarChecks = {"HasVehicleActionBar","HasOverrideActionBar","HasTempShapeshiftActionBar",
-    "HasPossessBar","HasBonusActionBar"}
-function B.Reason()
-    if B.Call(InCombatLockdown)~=false then return L["Wartet auf Kampfende"] end
-    for _,name in ipairs(specialBarChecks) do
-        local check=_G[name]
-        if type(check)=="function" and B.Call(check)==true then return L["Sonderleiste aktiv"] end
-    end
-end
-function B.CursorFree()
-    if type(GetCursorInfo)~="function" then return false end
-    local ok,cursor=pcall(GetCursorInfo)
-    return ok and B.Public(cursor) and cursor==nil
-end
-function B.ClearCursor()
-    if type(ClearCursor)=="function" then pcall(ClearCursor) end
-end
-function B.APIs()
-    return type(GetActionInfo)=="function" and type(PickupAction)=="function"
-        and type(PlaceAction)=="function" and type(ClearCursor)=="function"
-        and type(GetCursorInfo)=="function"
-end
-
--- Makrobereiche des aktuellen Clients: 1..MAX_ACCOUNT_MACROS sind accountweit,
--- direkt danach folgen ausschließlich die Makros dieses Charakters. Die Grenze
--- kommt aus der Client-Konstante; fehlt sie, wird kein Makro gespeichert oder
--- geladen, statt versehentlich ein allgemeines Makro zu übernehmen.
-local macroBase
-function B.MacroBase()
-    if macroBase then return macroBase end
-    local base=B.Number(MAX_ACCOUNT_MACROS) and MAX_ACCOUNT_MACROS
-    local constants=Constants
-    if not base and B.Table(constants) and B.Table(constants.MacroConsts) then
-        local value=constants.MacroConsts.MAX_ACCOUNT_MACROS
-        if B.Number(value) then base=value end
-    end
-    if base and base>=1 then macroBase=base;return base end
-end
-
--- "account" = accountweit und damit zu ignorieren, "character" = zulässig.
--- Die Zuordnung folgt ausschließlich der Client-Grenze; die Anzahl vorhandener
--- Makros wird erst beim Namensabgleich benötigt.
-function B.MacroScope(index)
-    if not B.Number(index) or index<1 or index%1~=0 then return end
-    local base=B.MacroBase()
-    if not base then return end
-    return index<=base and "account" or "character"
-end
-
--- Nur den Makronamen lesen. Bevorzugt die aktuelle C_Macro-API; GetMacroInfo
--- bleibt als Rückfall, weil dort geschützte Icon-/Textwerte den Namen nicht
--- mit verwerfen dürfen.
-local function macroName(index)
-    local api=C_Macro
-    if B.Table(api) and type(api.GetMacroName)=="function" then
-        local ok,name=pcall(api.GetMacroName,index)
-        if ok and B.Text(name) then return name end
-    end
-    if type(GetMacroInfo)~="function" then return end
-    local ok,name=pcall(GetMacroInfo,index)
-    if ok and B.Text(name) then return name end
-end
-
-local function macroEntry(index,includeBody)
-    local name=macroName(index)
-    if not name then return end
-    local entry={action="macro",value=name}
-    if includeBody then
-        local _,icon,body=B.Call(GetMacroInfo,index)
-        if type(body)~="string" or not (B.Number(icon) or B.Text(icon)) then return end
-        entry.macroBody=body
-        entry.macroIcon=icon
-    end
-    return entry
-end
-
-function B.Read(slot,includeMacroBody)
-    if type(GetActionInfo)~="function" then return nil,L["API fehlt"] end
-    local ok,kind,id=pcall(GetActionInfo,slot)
-    if not ok then return nil,L["Abfrage fehlgeschlagen"] end
-    if not B.Public(kind) or not B.Public(id) then return nil,L["geschützter Wert"] end
-    if kind==nil then return {action="empty"} end
-    if kind=="spell" or kind=="item" or kind=="flyout" then
-        if B.Number(id) and id>0 then return {action=kind,value=id} end
-        return nil,L["ungültige Kennung"]
-    elseif kind=="macro" then
-        if not B.Number(id) then return nil,L["Makro ungültig"] end
-        local scope=B.MacroScope(id)
-        -- Accountweite Makros werden vollständig ignoriert: kein Speichern,
-        -- kein Wiederherstellen und keine Meldung als fehlendes Makro.
-        if scope=="account" then return {action="ignored"} end
-        if scope~="character" then return nil,L["Makro nicht gefunden"] end
-        local entry=macroEntry(id,includeMacroBody)
-        if entry then return entry end
-        return nil,L["Makro nicht gefunden"]
-    elseif kind=="equipmentset" then
-        local name
-        if B.Text(id) then name=id
-        elseif B.Number(id) then
-            local infoName=B.Call(C_EquipmentSet and C_EquipmentSet.GetEquipmentSetInfo,id)
-            if B.Text(infoName) then name=infoName end
-        end
-        if name then return {action="equipmentset",value=name} end
-        return nil,L["Ausrüstungsset nicht gefunden"]
-    else
-        -- Unbekannte Typen niemals als leer speichern und beim Laden überspringen.
-        return {action="keep"}
-    end
-end
-
--- Sucht ausschließlich im Charakterbereich. Ein accountweites Makro wird nie
--- als Ersatz verwendet, auch wenn es denselben Namen hat.
-function B.MacroLookup(name)
-    if not B.Text(name) then return end
-    local base=B.MacroBase()
-    local account,character=B.Call(GetNumMacros)
-    if not base or not B.Number(account) or not B.Number(character) then return nil,"api" end
-    local found
-    for n=1,character do
-        local index=base+n
-        if macroName(index)==name then
-            if found then return nil,"ambiguous" end
-            found=index
-        end
-    end
-    if found then return found,"character" end
-    for n=1,math.min(account,base) do
-        if macroName(n)==name then return nil,"account" end
-    end
-    return nil,"missing"
-end
-
-local function resolveMacro(entry,allowCreate)
-    local index,scope=B.MacroLookup(entry.value)
-    if entry.macroBody==nil then return index,scope end
-    if not B.Text(entry.value) or not B.Public(entry.macroBody) or type(entry.macroBody)~="string"
-        or not (B.Number(entry.macroIcon) or B.Text(entry.macroIcon)) then return end
-    if index then
-        local _,_,body=B.Call(GetMacroInfo,index)
-        if body==entry.macroBody then return index end
-        return nil,"conflict"
-    end
-    if allowCreate and (scope=="missing" or scope=="account") and not B.Reason() then
-        local created=B.Call(CreateMacro,entry.value,entry.macroIcon,entry.macroBody,true)
-        if B.MacroScope(created)=="character" then return created end
-    end
-    return nil,scope
-end
-
-local function flyoutIndex(id)
-    local api=C_SpellBook
-    local bank=Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
-    local kind=Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Flyout
-    if not api or bank==nil or kind==nil then return end
-    local count=B.Call(api.GetNumSpellBookSkillLines)
-    if not B.Number(count) or count<0 or count>100 then return end
-    for line=1,count do
-        local info=B.Call(api.GetSpellBookSkillLineInfo,line)
-        if B.Table(info) and B.Number(info.itemIndexOffset) and B.Number(info.numSpellBookItems)
-            and info.numSpellBookItems>=0 and info.numSpellBookItems<=1000 then
-            for slot=info.itemIndexOffset+1,info.itemIndexOffset+info.numSpellBookItems do
-                local entry=B.Call(api.GetSpellBookItemInfo,slot,bank)
-                if B.Table(entry) and B.Public(entry.itemType) and entry.itemType==kind
-                    and B.Number(entry.actionID) and entry.actionID==id then return slot,bank end
-            end
-        end
-    end
-end
-
-function B.Pick(entry)
-    if not B.Table(entry) or not B.Text(entry.action) then return false end
-    local kind,value=entry.action,entry.value
-    if kind=="spell" and B.Number(value) then
-        local known=B.Call(C_SpellBook and C_SpellBook.IsSpellKnownOrInSpellBook,value)
-        if known~=true then return false end
-        if not C_Spell or type(C_Spell.PickupSpell)~="function" then return false end
-        pcall(C_Spell.PickupSpell,value)
-    elseif kind=="item" and B.Number(value) and C_Item and type(C_Item.PickupItem)=="function" then
-        pcall(C_Item.PickupItem,value)
-    elseif kind=="macro" and B.Text(value) then
-        local index,scope=resolveMacro(entry,true)
-        if not index then return false,scope end
-        if type(PickupMacro)~="function" then return false,"api" end
-        pcall(PickupMacro,index)
-    elseif kind=="equipmentset" and B.Text(value) then
-        local id=B.Call(C_EquipmentSet and C_EquipmentSet.GetEquipmentSetID,value)
-        if not B.Number(id) or type(C_EquipmentSet.PickupEquipmentSet)~="function" then return false end
-        pcall(C_EquipmentSet.PickupEquipmentSet,id)
-    elseif kind=="flyout" and B.Number(value) then
-        local slot,bank=flyoutIndex(value)
-        if not slot or type(C_SpellBook.PickupSpellBookItem)~="function" then return false end
-        pcall(C_SpellBook.PickupSpellBookItem,slot,bank)
-    else return false end
-    local ok,cursor=pcall(GetCursorInfo)
-    return ok and B.Public(cursor) and cursor~=nil
-end
-
--- Native Klickzauber: nur öffentliche, vollständige Daten übernehmen.
--- Eine Kopie verhindert, dass der Client die gespeicherte Vorlage verändert.
-function B.CopyClickBindings(info)
-    if not B.Table(info) then return end
-    local result={}
-    for index,entry in pairs(info) do
-        if not B.Number(index) or index<1 or index%1~=0 or not B.Table(entry)
-            or not B.Number(entry.type) or not B.Number(entry.actionID)
-            or not B.Text(entry.button) or not B.Number(entry.modifiers) then return end
-        result[index]={type=entry.type,actionID=entry.actionID,
-            button=entry.button,modifiers=entry.modifiers}
-    end
-    for index=1,#result do if not result[index] then return end end
-    local count=0
-    for _ in pairs(result) do count=count+1 end
-    if count~=#result then return end
-    return result
-end
-local function isClickMacro(binding)
-    return Enum and Enum.ClickBindingType and binding.type==Enum.ClickBindingType.Macro
-end
-
-function B.ReadClickBindings(shared)
-    local info=B.CopyClickBindings(B.Call(C_ClickBindings and C_ClickBindings.GetProfileInfo))
-    if not info or not shared then return info end
-    local result={}
-    for _,binding in ipairs(info) do
-        if isClickMacro(binding) then
-            local scope=B.MacroScope(binding.actionID)
-            if scope=="character" then
-                binding.macro=macroEntry(binding.actionID,true)
-                if not binding.macro then return end
-                binding.actionID=0 -- Makroindizes sind nur auf dem Quellcharakter gültig.
-            elseif scope~="account" then return end
-            if binding.macro then result[#result+1]=binding end
-        else
-            result[#result+1]=binding
-        end
-    end
-    return result
-end
-
-local function sharedClickBindings(profile,info)
-    local current=B.ReadClickBindings()
-    if not current then return end
-    local result,protected,previous={},{},{}
-    local function chord(binding)
-        return binding.button..":"..binding.modifiers
-    end
-    for _,binding in ipairs(current) do
-        local key=chord(binding)
-        previous[key]=binding
-        if isClickMacro(binding) and B.MacroScope(binding.actionID)~="character" then
-            protected[key]=true
-            result[#result+1]=binding
-        end
-    end
-    -- Neue Makros können die laufenden Makroindizes verändern. Erst anlegen,
-    -- dann alle Klickbelegungen mit ihren endgültigen Indizes aufbauen.
-    for index,binding in ipairs(info) do
-        local macro=profile.clickBindings[index].macro
-        if isClickMacro(binding) and not protected[chord(binding)] and B.Table(macro) then
-            resolveMacro(macro,true)
-        end
-    end
-    current=B.ReadClickBindings()
-    if not current then return end
-    for _,binding in ipairs(current) do previous[chord(binding)]=binding end
-    local complete=true
-    for index,binding in ipairs(info) do
-        local key=chord(binding)
-        if not protected[key] then
-            if isClickMacro(binding) then
-                local macro=profile.clickBindings[index].macro
-                binding.actionID=B.Table(macro) and resolveMacro(macro,false) or nil
-                if not binding.actionID then
-                    complete=false
-                    if previous[key] then result[#result+1]=previous[key] end
-                end
-            end
-            if binding.actionID then result[#result+1]=binding end
-        end
-    end
-    return result,complete
-end
-
-function B.ApplyClickBindings(profile,shared)
-    -- Alte Vorlagen ohne Klickzauber verändern die aktuelle Belegung nicht.
-    if profile.clickBindings==nil then return true end
-    local info=B.CopyClickBindings(profile.clickBindings)
-    if not info then return false end
-    if not C_ClickBindings or type(C_ClickBindings.SetProfileByInfo)~="function" then return false end
-    if B.Reason() then return false end
-    local complete=true
-    if shared then info,complete=sharedClickBindings(profile,info) end
-    if not info or B.Reason() then return false end
-    local expected=B.CopyClickBindings(info)
-    if not pcall(C_ClickBindings.SetProfileByInfo,info) or not complete then return false end
-    local actual=B.ReadClickBindings()
-    if not actual or #actual~=#expected then return false end
-    local byChord={}
-    for _,binding in ipairs(actual) do
-        byChord[binding.button..":"..binding.modifiers]=binding
-    end
-    for _,binding in ipairs(expected) do
-        local current=byChord[binding.button..":"..binding.modifiers]
-        if not current or current.type~=binding.type or current.actionID~=binding.actionID then return false end
-    end
-    return true
-end
+-- Player ranks after rank one, in ascending order (Forever 1.60.1.71542).
+NRF.Bars.Tartarus.ranks = {
+    -- Situational spells outside the 16 keys (zentrale #52, Forever 1.60.1.71619)
+    [13813]={14316,14317}, -- Explosive Trap
+    [13795]={14302,14303,14304,14305}, -- Immolation Trap
+    [781]={14272,14273}, -- Disengage
+    [20736]={14274,15629,15630,15631,15632}, -- Distracting Shot
+    [3034]={14279,14280}, -- Viper Sting
+    [1510]={14294,14295}, -- Volley
+    [6770]={2070,11297}, -- Sap
+    [8676]={8724,8725,11267,11268,11269}, -- Ambush
+    [703]={8631,8632,8633,11289,11290}, -- Garrote
+    [605]={10911,10912}, -- Mind Control
+    [453]={8192,10953}, -- Mind Soothe
+    [8129]={8131,10874,10875,10876}, -- Mana Burn
+    [976]={10957,10958}, -- Shadow Protection
+    [2006]={2010,10880,10881,20770}, -- Resurrection
+    [2812]={10318}, -- Holy Wrath
+    [7328]={10322,10324,20772,20773}, -- Redemption
+    [8075]={8160,8161,10442,25361}, -- Strength of Earth Totem
+    [8512]={10613,10614}, -- Windfury Totem
+    [5675]={10495,10496,10497}, -- Mana Spring Totem
+    [8190]={10585,10586,10587}, -- Magma Totem
+    [408341]={408342,408343,408344,408345}, -- Fire Nova
+    [8835]={10627,25359}, -- Grace of Air Totem
+    [2008]={20609,20610,20776,20777}, -- Ancestral Spirit
+    [10]={6141,8427,10185,10186,10187}, -- Blizzard
+    [2120]={2121,8422,8423,10215,10216}, -- Flamestrike
+    [1008]={8455,10169,10170}, -- Amplify Magic
+    [604]={8450,8451,10173,10174}, -- Dampen Magic
+    [702]={1108,6205,7646,11707,11708}, -- Curse of Weakness
+    [704]={7658,7659,11717}, -- Curse of Recklessness
+    [440892]={1311676,1311677,1311680}, -- Curse of the Elements
+    [5138]={6226,11703,11704}, -- Drain Mana
+    [1949]={11683,11684}, -- Hellfire
+    [5740]={6219,11677,11678}, -- Rain of Fire
+    [1098]={11725,11726}, -- Subjugate Demon
+    [693]={20752,20755,20756,20757}, -- Create Soulstone
+    [2908]={8955,9901}, -- Soothe Animal
+    [16914]={17401,17402}, -- Hurricane
+    [437138]={1237948,1237949,1237950,1237951}, -- Revive
+    -- WARRIOR
+    [6673]={5242,6192,11549,11550,11551,25289}, -- Battle Shout
+    [23881]={23892,23893,23894}, -- Bloodthirst
+    [100]={6178,11578}, -- Charge
+    [845]={7369,11608,11609,20569}, -- Cleave
+    [1160]={6190,11554,11555,11556}, -- Demoralizing Shout
+    [5308]={20658,20660,20661,20662}, -- Execute
+    [1715]={7372,7373}, -- Hamstring
+    [78]={284,285,1608,11564,11565,11566,11567,25286}, -- Heroic Strike
+    [20252]={20616,20617}, -- Intercept
+    [694]={7400,7402,20559,20560}, -- Mocking Blow
+    [12294]={21551,21552,21553}, -- Mortal Strike
+    [7384]={7887,11584,11585}, -- Overpower
+    [6552]={6554}, -- Pummel
+    [772]={6546,6547,6548,11572,11573,11574}, -- Rend
+    [6572]={6574,7379,11600,11601,25288}, -- Revenge
+    [72]={1671,1672}, -- Shield Bash
+    [23922]={23923,23924,23925}, -- Shield Slam
+    [1240193]={1464,8820,11604,11605}, -- Slam
+    [7386]={7405,8380,11596,11597}, -- Sunder Armor
+    [6343]={8198,8204,8205,11580,11581}, -- Thunder Clap
+    -- PALADIN
+    [19740]={19834,19835,19836,19837,19838,25291}, -- Blessing of Might
+    [1022]={5599,10278}, -- Blessing of Protection
+    [6940]={20729}, -- Blessing of Sacrifice
+    [19742]={19850,19852,19853,19854,25290}, -- Blessing of Wisdom
+    [26573]={20116,20922,20923,20924}, -- Consecration
+    [465]={10290,643,10291,1032,10292,10293}, -- Devotion Aura
+    [498]={5573}, -- Divine Protection
+    [642]={1020}, -- Divine Shield
+    [879]={5614,5615,10312,10313,10314}, -- Exorcism
+    [19750]={19939,19940,19941,19942,19943}, -- Flash of Light
+    [853]={5588,5589,10308}, -- Hammer of Justice
+    [24275]={24274,24239}, -- Hammer of Wrath
+    [635]={639,647,1026,1042,3472,10328,10329,25292}, -- Holy Light
+    [20925]={20927,20928,1239570}, -- Holy Shield
+    [1311606]={20473,20929,20930}, -- Holy Shock
+    [679]={678,1866,680,2495,5569,10332,10333}, -- Holy Strike
+    [633]={2800,10310}, -- Lay on Hands
+    [1310911]={1311590,1311595}, -- Light's Vigil
+    [20375]={20915,20918,20919,20920}, -- Seal of Command
+    [1311649]={1311656,20163,20419,20421,20422,20423}, -- Seal of Fury
+    -- New characters start with 20154. 21084 is a second spell with the same name and rank.
+    [20154]={21084,20287,20288,20289,20290,20291,20292,20293}, -- Seal of Righteousness
+    [2878]={5627,10326}, -- Turn Undead
+    -- HUNTER
+    [19434]={20900,20901,20902,20903,20904}, -- Aimed Shot
+    [3044]={14281,14282,14283,14284,14285,14286,14287}, -- Arcane Shot
+    [13165]={14318,14319,14320,14321,14322,25296}, -- Aspect of the Hawk
+    [3674]={14296}, -- Black Arrow
+    [19306]={1242634,20909,20910}, -- Counterattack
+    [1499]={14310,14311}, -- Freezing Trap
+    [1130]={14323,14324,14325}, -- Hunter's Mark
+    [136]={3111,3661,3662,13542,13543,13544}, -- Mend Pet
+    [1495]={14269,14270,14271}, -- Mongoose Bite
+    [2973]={14260,14261,14262,14263,14264,14265,14266}, -- Raptor Strike
+    [1513]={14326,14327}, -- Scare Beast
+    [1978]={13549,13550,13551,13552,13553,13554,13555,25295}, -- Serpent Sting
+    [1310687]={1310785,1310786}, -- Sniper Shot
+    [1293241]={1293525,1293526,1293527}, -- Summon Hawk
+    [1299346]={1299348,19506,20905,20906}, -- Trueshot Aura
+    [2974]={14267,14268}, -- Wing Clip
+    -- ROGUE
+    [53]={2589,2590,2591,8721,11279,11280,11281,25300}, -- Backstab
+    [1316709]={1325756,1325757,1325758}, -- Death Mark
+    [2098]={6760,6761,6762,8623,8624,11299,11300,31016}, -- Eviscerate
+    [8647]={8649,8650,11197,11198}, -- Expose Armor
+    [1966]={6768,8637,11303,25302}, -- Feint
+    [1776]={1777,8629,11285,11286}, -- Gouge
+    [1766]={1767,1768,1769}, -- Kick
+    [408]={8643}, -- Kidney Shot
+    [399956]={1241582,1241584}, -- Mutilate
+    [1943]={8639,8640,11273,11274,11275}, -- Rupture
+    [1329283]={1329549}, -- Shank
+    [1752]={1757,1758,1759,1760,8621,11293,11294}, -- Sinister Strike
+    [5171]={6774}, -- Slice and Dice
+    [2983]={8696,11305}, -- Sprint
+    [1784]={1785,1786,1787}, -- Stealth
+    [1856]={1857}, -- Vanish
+    -- PRIEST
+    [1277331]={1277332,1277333,1277334,1277335}, -- Chastise
+    [1277462]={1277634,1277638,1277639,1277640}, -- Contingency Plan
+    [13908]={19236,19238,19240,19241,19242,19243}, -- Desperate Prayer
+    [2944]={19276,19277,19278,19279,19280}, -- Devouring Plague
+    [527]={988}, -- Dispel Magic
+    [1277370]={1277371,1277372,1277374,1277376,1277377,1277378}, -- Divine Grace
+    [14752]={14818,14819,27841}, -- Divine Spirit
+    [586]={9578,9579,9592,10941,10942}, -- Fade
+    [2061]={9472,9473,9474,10915,10916,10917}, -- Flash Heal
+    [2060]={10963,10964,10965,25314}, -- Greater Heal
+    [2054]={2055,6063,6064}, -- Heal
+    [14914]={15262,15263,15264,15265,15266,15267,15261}, -- Holy Fire
+    [588]={7128,602,1006,10951,10952}, -- Inner Fire
+    [2050]={2052,2053}, -- Lesser Heal
+    [8092]={8102,8103,8104,8105,8106,10945,10946,10947}, -- Mind Blast
+    [15407]={17311,17312,17313,17314,18807}, -- Mind Flay
+    [402174]={1240720,1240721,1316995}, -- Penance
+    [1243]={1244,1245,2791,10937,10938}, -- Power Word: Fortitude
+    [17]={592,600,3747,6065,6066,10898,10899,10900,10901}, -- Power Word: Shield
+    [596]={996,10960,10961,25316}, -- Prayer of Healing
+    [401859]={1240826,1240827}, -- Prayer of Mending
+    [8122]={8124,10888,10890}, -- Psychic Scream
+    [139]={6074,6075,6076,6077,6078,10927,10928,10929,25315}, -- Renew
+    [9484]={9485,10955}, -- Shackle Undead
+    [1309595]={1309633,1309635,1309636}, -- Shadow Word: Death
+    [589]={594,970,992,2767,10892,10893,10894}, -- Shadow Word: Pain
+    [585]={591,598,984,1004,6060,10933,10934}, -- Smite
+    -- SHAMAN
+    [1064]={10622,10623}, -- Chain Heal
+    [421]={930,2860,10605}, -- Chain Lightning
+    [8042]={8044,8045,8046,10412,10413,10414}, -- Earth Shock
+    [8050]={8052,8053,10447,10448,29228}, -- Flame Shock
+    [8024]={8027,8030,16339,16341,16342}, -- Flametongue Weapon
+    [8056]={8058,10472,10473}, -- Frost Shock
+    [5394]={6375,6377,10462,10463}, -- Healing Stream Totem
+    [331]={332,547,913,939,959,8005,10395,10396,25357}, -- Healing Wave
+    [8004]={8008,8010,10466,10467,10468}, -- Lesser Healing Wave
+    [403]={529,548,915,943,6041,10391,10392,15207,15208}, -- Lightning Bolt
+    [324]={325,905,945,8134,10431,10432}, -- Lightning Shield
+    [16190]={17354,17359,1325256}, -- Mana Tide Totem
+    [370]={8012}, -- Purge
+    [408521]={1239242,1239243}, -- Riptide
+    [8017]={8018,8019,10399,16314,16315,16316}, -- Rockbiter Weapon
+    [3599]={6363,6364,6365,10437,10438}, -- Searing Totem
+    [5730]={6390,6391,6392,10427,10428}, -- Stoneclaw Totem
+    [8071]={8154,8155,10406,10407,10408}, -- Stoneskin Totem
+    [8232]={8235,10486,16362}, -- Windfury Weapon
+    -- MAGE
+    [400574]={1239696,1239697,1239699,1239700}, -- Arcane Blast
+    [1449]={8437,8438,8439,10201,10202}, -- Arcane Explosion
+    [1459]={1460,1461,10156,10157}, -- Arcane Intellect
+    [5143]={5144,5145,8416,8417,10211,10212,25345}, -- Arcane Missiles
+    [1326079]={1326080,1326081,1326082}, -- Arcane Wrath
+    [11113]={13018,13019,13020,13021}, -- Blast Wave
+    [120]={8492,10159,10160,10161}, -- Cone of Cold
+    [2136]={2137,2138,8412,8413,10197,10199}, -- Fire Blast
+    [543]={8457,8458,10223,10225}, -- Fire Ward
+    [133]={143,145,3140,8400,8401,8402,10148,10149,10150,10151,25306}, -- Fireball
+    [168]={7300,7301}, -- Frost Armor
+    [122]={865,6131,10230}, -- Frost Nova
+    [6143]={8461,8462,10177,28609}, -- Frost Ward
+    [116]={205,837,7322,8406,8407,8408,10179,10180,10181,25304}, -- Frostbolt
+    [401502]={1237312,1237313}, -- Frostfire Bolt
+    [7302]={7320,10219,10220}, -- Ice Armor
+    [11426]={13031,13032,13033}, -- Ice Barrier
+    [1312002]={400640,1240044,1240045,1240046,1240047}, -- Ice Lance
+    [6117]={22782,22783}, -- Mage Armor
+    [1463]={8494,8495,10191,10192,10193}, -- Mana Shield
+    [118]={12824,12825,12826}, -- Polymorph
+    [11366]={12505,12522,12523,12524,12525,12526,18809}, -- Pyroblast
+    [2948]={8444,8445,8446,10205,10206,10207}, -- Scorch
+    -- WARLOCK
+    [980]={1014,6217,11711,11712,11713}, -- Bane of Agony
+    [710]={18647}, -- Banish
+    [1293817]={1293818,17962,18930,18931,18932}, -- Conflagrate
+    [172]={6222,6223,7648,11671,11672,25311}, -- Corruption
+    [6201]={6202,5699,11729,11730}, -- Create Healthstone
+    [1714]={11719}, -- Curse of Tongues
+    [6789]={17925,17926}, -- Death Coil
+    [706]={1086,11733,11734,11735}, -- Demon Armor
+    [687]={696}, -- Demon Skin
+    [689]={699,709,7651,11699,11700}, -- Drain Life
+    [1120]={8288,8289,11675}, -- Drain Soul
+    [5782]={6213,6215}, -- Fear
+    [755]={3698,3699,3700,11693,11694,11695}, -- Health Funnel
+    [5484]={17928}, -- Howl of Terror
+    [348]={707,1094,2941,11665,11667,11668,25309}, -- Immolate
+    [412758]={1293812,1293813}, -- Incinerate
+    [1454]={1455,1456,11687,11688,11689}, -- Life Tap
+    [5676]={17919,17920,17921,17922,17923}, -- Searing Pain
+    [686]={695,705,1088,1106,7641,11659,11660,11661,25307}, -- Shadow Bolt
+    [6229]={11739,11740,28610}, -- Shadow Ward
+    [17877]={18867,18868,18869,18870,18871}, -- Shadowburn
+    [18265]={18879,18880,18881}, -- Siphon Life
+    [6353]={17924}, -- Soul Fire
+    -- DRUID
+    [5211]={6798,8983}, -- Bash
+    [1082]={3029,5201,9849,9850}, -- Claw
+    [1850]={9821}, -- Dash
+    [99]={1735,9490,9747,9898}, -- Demoralizing Roar
+    [339]={1062,5195,5196,9852,9853}, -- Entangling Roots
+    [770]={778,9749,9907}, -- Faerie Fire
+    [1328618]={22568,22827,22828,22829,31018}, -- Ferocious Bite
+    [5185]={5186,5187,5188,5189,6778,8903,9758,9888,9889,25297}, -- Healing Touch
+    [2637]={18657,18658}, -- Hibernate
+    [5570]={24974,24975,24976,24977}, -- Insect Swarm
+    [1328617]={1328616,414644,1235826,1235827}, -- Lacerate
+    [1126]={5232,6756,5234,8907,9884,9885}, -- Mark of the Wild
+    [6807]={6808,6809,8972,9745,9880,9881}, -- Maul
+    [8921]={8924,8925,8926,8927,8928,8929,9833,9834,9835}, -- Moonfire
+    [16689]={16810,16811,16812,16813,17329}, -- Nature's Grasp
+    [9005]={9823,9827}, -- Pounce
+    [407995]={1238069,1238070}, -- Primal Bite
+    [1822]={1823,1824,9904}, -- Rake
+    [20484]={20739,20742,20747,20748}, -- Rebirth
+    [8936]={8938,8939,8940,8941,9750,9856,9857,9858}, -- Regrowth
+    [774]={1058,1430,2090,2091,3627,8910,9839,9840,9841,25299}, -- Rejuvenation
+    [1079]={9492,9493,9752,9894,9896}, -- Rip
+    [5221]={6800,8992,9829,9830}, -- Shred
+    [2912]={8949,8950,8951,9875,9876,25298}, -- Starfire
+    [779]={780,769,9754,9908}, -- Swipe
+    [467]={782,1075,8914,9756,9910}, -- Thorns
+    [740]={8918,9862,9863}, -- Tranquility
+    [408120]={1238214,1238215}, -- Wild Growth
+    [5176]={5177,5178,5179,5180,6780,8905,9912}, -- Wrath
+}
 end)

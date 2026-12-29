@@ -1,4 +1,5 @@
 local _, Project = ...
+if Project.retailDungeonTransmog == false then return end
 Project.Register("Retail", "NRF", function(...)
 local _, NRF = ...
 local Style = NRF.Style
@@ -17,11 +18,10 @@ local function hideItemTooltip(owner)
         if public(owned) and owned then tooltip:Hide() end
     end)
 end
--- The badge sits on the Retail HUD footer, so it uses the footer's neutral grey instead of
--- the bronze menu plate. Values mirror the Retail HUD palette (button, pushed, border, highlight).
-local footerColors={
-    Normal={.16,.16,.16,.96},Pushed={.09,.09,.09,.96},Disabled={.045,.045,.045,.93},Highlight={1,1,1,.12},
-}
+-- The badge is created by the menu component before the compact HUD
+-- can position it. Use the same roles in both places.
+local C=Style.Color
+local footerColors={Normal=C.button,Pushed=C.pushed or C.inset,Disabled=C.inset,Highlight=C.highlight}
 local footerFonts
 local function footerBadge(b)
     for _,key in ipairs({"Left","Middle","Right"}) do
@@ -35,11 +35,11 @@ local function footerBadge(b)
         texture:SetTexCoord(0,1,0,1);texture:SetDesaturated(false);texture:SetVertexColor(unpack(color))
         if state=="Highlight" then texture:SetBlendMode("ADD") end
     end
-    Style.Border(b,{.32,.32,.32,.85},"OVERLAY")
+    Style.Border(b,C.border,"OVERLAY")
     if CreateFont and b.SetNormalFontObject then
         if not footerFonts then
             footerFonts={}
-            for state,color in pairs({Normal={.90,.90,.90,1},Highlight={1,1,1,1},Disabled={.45,.45,.45,1}}) do
+            for state,color in pairs({Normal=C.text,Highlight=C.selected,Disabled=C.disabled}) do
                 footerFonts[state]=Style.Font(CreateFont("NoRushFlowTransmogBadge"..state),"button","OUTLINE",color)
             end
         end

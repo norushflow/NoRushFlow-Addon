@@ -6,4 +6,5 @@ __pycache__/
 *.otf
 *.OTF
 !Shared/Media/Inter-SemiBold.ttf
+!Forever/Media/OpenSans-Semibold.ttf
 !Retail/Media/FiraSansCondensed-Medium.ttf

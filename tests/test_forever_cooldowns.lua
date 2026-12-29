@@ -9,7 +9,7 @@ local Project = {
     Inline=function(_,en) return en end,
     rotationNamespace={
         RotationExtras={Forever={HUNTER={{5116,"cc"},{5384,"def"}}}},
-        ForeverCooldownTemplate=function() return {cycle={{3044,2973},2643},cd={19574}} end,
+        RotationTemplate=function() return {cycle={{3044,2973},2643},cd={19574}} end,
     },
 }
 function GetLocale() return "deDE" end
@@ -61,6 +61,7 @@ function CreateFrame()
     return {RegisterEvent=function() end,SetScript=function(_,_,cb) events=cb end}
 end
 local layoutHooks,pointHooks = {},{}
+local rowWidth = 264
 function hooksecurefunc(viewer,method,callback)
     if method=="SetPoint" then
         assert(not pointHooks[viewer])
@@ -78,7 +79,8 @@ ChatFrame1={IsForbidden=function() return false end, GetEffectiveScale=function(
     HookScript=function(self,event,fn) self[event]=fn end}
 local dimmed
 function UI.SetCooldownBarOpacity(active) dimmed=active end
-UI.combatAnchor={GetCenter=function() return 960,365 end,GetTop=function() return 390 end}
+local anchorWidth=292
+UI.combatAnchor={GetWidth=function() return anchorWidth end,GetCenter=function() return 960,365 end,GetTop=function() return 390 end}
 -- Blizzard tables are read-only to the add-on. The mock frame methods keep
 -- their geometry separately, like engine-side widget methods.
 local function readonly(data)
@@ -92,7 +94,7 @@ local function frame(parent,id,index)
         ApplySystemAnchor=forbidden,SetCooldownID=forbidden,GetAuraData=forbidden}
     function f:GetPoint() if point then return unpack(point) end end
     function f:GetNumPoints() return point and 1 or 0 end
-    function f:GetWidth() return 264 end
+    function f:GetWidth() return rowWidth end
     function f:GetHeight() return 36 end
     function f:IsForbidden() return false end
     function f:IsProtected() return self==MainActionBar or f.protected end
@@ -135,6 +137,8 @@ for _,file in ipairs({"CooldownPlan","Cooldowns"}) do
     assert(loadfile("Forever/Modules/HUD/"..file..".lua"))("NoRushFlow",Project)
 end
 UI.started=true
+-- What restoring a layout from before the cooldowns does. The setup has no such choice any more (zentrale #52).
+local function turnOff() UI.SuspendCooldowns() db.cooldownMode=nil events(nil,"PLAYER_ENTERING_WORLD") end
 UI.StartCooldowns()
 assert(not events and enabled=="0")
 UI.CooldownCommand("auto")
@@ -239,14 +243,20 @@ items[12]:ClearAllPoints()
 data[12].layoutIndex=nil
 events(nil,"SPELLS_CHANGED");run()
 assert(items[12]:GetNumPoints()==0)
-UI.CooldownCommand("off");run()
+turnOff();run()
 assert(enabled=="0" and not db.cooldownMode and not UI.cooldownFrames)
 assert(not dimmed and MainActionBar:GetPoint()=="TOP" and items[10]:GetPoint()=="LEFT" and items[10]:GetScale()==1)
 assert(EssentialCooldownViewer:GetPoint()=="BOTTOM" and UtilityCooldownViewer:GetPoint()=="TOPLEFT")
 data[12].layoutIndex=2
 available=false
 UI.CooldownCommand("auto");run()
-assert(not UI.cooldownFrames and enabled=="0")
+-- The bars never wait for the abilities (zentrale #52): above the chat in any case, the native rows go to the middle.
+local function apart(what)
+    assert(UI.cooldownFrames and #UI.cooldownFrames==0 and dimmed and UI.CooldownsExpected(),what)
+    assert(MainActionBar:GetPoint()=="BOTTOMLEFT" and parent(MainActionBar)==UIParent,what)
+    assert(parent(EssentialCooldownViewer)==UI.combatAnchor and EssentialCooldownViewer:GetPoint()=="TOP",what)
+end
+apart("no manager") assert(enabled=="0")
 available=true
 custom=true
 events(nil,"PLAYER_ENTERING_WORLD");run()
@@ -255,7 +265,7 @@ custom=false
 enabled="1"
 events(nil,"PLAYER_ENTERING_WORLD");run()
 assert(UI.cooldownFrames)
-UI.CooldownCommand("off");run()
+turnOff();run()
 assert(enabled=="1","do not disable a previously enabled manager")
 for i=31,42 do
     known[i]={isKnown=true,spellID=900+i}
@@ -267,15 +277,31 @@ UI.CooldownCommand("auto");run()
 assert(position(42)==-110 and parent(items[41])==UIParent)
 data[42].cooldownID=restricted
 events(nil,"SPELLS_CHANGED");run()
-assert(not UI.cooldownFrames and parent(MainActionBar)==UIParent)
+apart("unreadable ability") assert(parent(items[42])~=UI.combatAnchor)
 data[42].cooldownID=42
 events(nil,"SPELLS_CHANGED");run()
-assert(UI.cooldownFrames)
+assert(#UI.cooldownFrames>0 and position(42)==-110)
 enabled="0"
 events(nil,"CVAR_UPDATE","cooldownViewerEnabled");run()
 assert(not db.cooldownMode and not UI.cooldownFrames and enabled=="0")
+assert(db.cooldownOff,"a manager turned off by the player is a choice")
+-- Zentrale #52: twelve slots at 80 percent dock as well, also where the player frame leaves less room.
+rowWidth=454
+local widths=0
+UI.player={GetLeft=function() return 400 end}
+UI.StyleActionBars=function() widths=widths+1 end
+UI.CooldownCommand("auto");run()
+assert(UI.cooldownFrames and not db.cooldownOff and widths==1 and MainActionBar:GetPoint()=="BOTTOMLEFT")
+turnOff()
+assert(not UI.CooldownsExpected())
+UI.CooldownCommand("off") assert(not db.cooldownMode,"no such choice")
 for _,info in pairs(known) do info.isKnown=false end
 UI.CooldownCommand("auto");run()
-assert(not UI.cooldownFrames and parent(MainActionBar)==UIParent)
+apart("nothing learned")
 assert(calls==0,"forbidden method or write, even inside pcall")
+-- The setup turns the layout on whatever was chosen before, an own arrangement stays.
+db.cooldownMode,db.cooldownOff=nil,true
+UI.UseCooldownLayout() assert(db.cooldownMode=="auto" and not db.cooldownOff)
+db.cooldownMode="own"
+UI.UseCooldownLayout() assert(db.cooldownMode=="own")
 print("Forever CDM: read-only native data, learning, ranks, talents, profiles, pooling, combat, fallback, restoration OK")

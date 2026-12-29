@@ -75,13 +75,17 @@ function UI.PlaceQueueEye()
         if not menu then return end
         eye:SetFrameStrata("HIGH")
         local tracker = _G.ObjectiveTrackerFrame
-        if tracker then
+        if UI.LookPlaced and UI.LookPlaced() then
+            -- Forever arrangement: micro menu, search eye and FPS in one row at the top left.
+            place(eye, "LEFT", menu, "RIGHT", 12, 0)
+            if fps then UI.Foreign(fps, function(text) place(text, "LEFT", menu, "RIGHT", 64, 0) end) end
+        elseif tracker then
             -- Next to the tracker headings ("All objectives", "Dungeon"), slightly indented.
             place(eye, "TOPRIGHT", tracker, "TOPLEFT", -6, -4)
         else
             place(eye, "LEFT", menu, "RIGHT", 8, 0)
         end
-        if fps then
+        if fps and not (UI.LookPlaced and UI.LookPlaced()) then
             UI.Foreign(fps, function(text)
                 -- In the top left corner, above the player's buffs (they start 28 px from the top,
                 -- the text is about 12 px high at 8 px: nothing overlaps).
@@ -173,7 +177,7 @@ function UI.CreateLayout()
     UI.clockButton:SetScript("OnClick", UI.ClickFooterClock)
     UI.clockButton:SetHighlightTexture(Style.WHITE, "ADD")
     UI.clockButton:GetHighlightTexture():SetVertexColor(unpack(Color.highlight))
-    UI.clock = UI.Text(UI.clockButton, 26, "CENTER", nil, 0, 0, Color.gold)
+    UI.clock = UI.Text(UI.clockButton, UI.Kompakt.Size("tracker"), "CENTER", nil, 0, 0, Color.gold)
     local zoneWidth = 186
     UI.header = CreateFrame("Frame", nil, UIParent)
     UI.header:SetSize(zoneWidth, 20)
@@ -195,6 +199,7 @@ function UI.CreateLayout()
     local function showInfo(hour, minute)
         lastMinute = minute
         UI.info:SetText(GetZoneText())
+        if UI.Kompakt.FitZonePlate then pcall(UI.Kompakt.FitZonePlate) end
         UI.clock:SetFormattedText("%02d:%02d", hour, minute)
     end
     local function refreshInfo()
@@ -221,7 +226,8 @@ function UI.CreateLayout()
         Minimap:SetMaskTexture(Style.WHITE)
         UI.mapBorder = CreateFrame("Frame", nil, Minimap)
         UI.mapBorder:EnableMouse(false)
-        UI.mapBorder:SetFrameLevel(math.max(0, Minimap:GetFrameLevel()-1))
+        -- Own, mouse-transparent trim above the map, below native controls.
+        UI.mapBorder:SetFrameLevel(Minimap:GetFrameLevel()+1)
         UI.mapBorder:SetAllPoints(Minimap)
         UI.mapBorder.borders = Style.Border(UI.mapBorder)
     end)
@@ -263,8 +269,19 @@ function UI.ApplyLayout()
     UI.PositionUnits()
     skinActionBars()
     UI.Anchor(UI.mapAnchor, "minimap", "BOTTOMRIGHT", -16, 100)
+    -- The Forever arrangement (zentrale #52): Edges.lua owns the map, its name, its tools, the buffs and the micro menu.
+    local placed = UI.LookPlaced and UI.LookPlaced()
+    if placed then
+        if not UI.edgesOn then
+            UI.edgesOn = true
+            if UI.header then UI.header:Hide() end
+            if UI.mapBorder then UI.mapBorder:Hide() end
+            UI.StartEdges()
+        else UI.RefreshMinimap() end
+        if UI.MinimapBar then UI.MinimapBar.Anchor() end -- The layout can become active in the middle of a session.
+    end
     -- The minimap stays where Blizzard (or the active layout) puts it until the layout is the NoRushFlow one.
-    local mapMoves = not UI.MinimapMayMove or UI.MinimapMayMove()
+    local mapMoves = not placed and (not UI.MinimapMayMove or UI.MinimapMayMove())
     if MinimapCluster and mapMoves then
         pcall(function()
             if MinimapCluster:IsForbidden() then return end
@@ -319,7 +336,7 @@ function UI.ApplyLayout()
         if MinimapCompassTexture and not MinimapCompassTexture:IsForbidden() then MinimapCompassTexture:SetAlpha(0) end
     end)
     -- The buffs stay where the NoRushFlow layout put them (top left).
-    layoutClockAndCalendar()
+    if not placed then layoutClockAndCalendar() end
     UI.PositionProgress()
     UI.PlaceQueueEye()
     positionPlayerCast()

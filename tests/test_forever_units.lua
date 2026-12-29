@@ -70,7 +70,7 @@ local env = setmetatable({
     C_TooltipInfo = {GetUnit = function() return {lines = tooltip} end},
     UnitIsUnit = function(unit, target) return unit == selected and target == "target" end,
 }, {__index = _G})
-local Color = {success = {.5,1,1}, danger = {1,.5,.5}, gold = {.9,.8,.5}, text = {1,1,1}, muted = {.8,.8,.8},
+local Color = {success = {.5,1,1}, danger = {1,.5,.5}, gold = {.9,.8,.5}, warning = {.9,.8,.5}, cast = {.9,.8,.5}, neutral = {.9,.8,.5}, cellEdge = {.75,.84,.83,.16}, text = {1,1,1}, muted = {.8,.8,.8},
     info = {.2,.2,1}, background = {0,0,0,1}}
 local UI = {Style = {Color = Color, Font = noop, Border = noop}, Text = widget, StyleStatusBar = noop,
     Public = function(v) return v ~= secret end, CreateGroupDebuffs = function(f) f.debuffs = true end}
@@ -80,11 +80,13 @@ function UI.Anchor(frame, key, point, x, y)
     if manual then frame:SetPoint("CENTER", env.UIParent, "BOTTOMLEFT", manual.x, manual.y)
     else frame:SetPoint(point, env.UIParent, point, x, y) end
 end
-local settings = {}
+local settings = {unitFrameStyle="dark"}
+local project = {client="Forever",Register=function() end}
+setfenv(assert(loadfile("Shared/Modules/MenuUIOptions.lua")),env)("NoRushFlow",project)
 local function loadModule(module)
     local file = "Forever/Modules/" .. module .. ".lua"
     local chunk = setfenv and setfenv(assert(loadfile(file)), env) or assert(loadfile(file,"t",env))
-    chunk("NoRushFlow", {Register = function(flavor, component, loader)
+    chunk("NoRushFlow", {UnitClassColor = project.UnitClassColor, Register = function(flavor, component, loader)
         assert(flavor == "Forever" and component == "UI")
         loader("NoRushFlow", UI, {account = {ui = settings}})
     end})
@@ -102,17 +104,19 @@ env.UnitExists = function() return true end
 env.UnitClass = function() return "Mage","MAGE" end
 env.UnitIsPlayer = function() return true end
 env.RAID_CLASS_COLORS = {MAGE={r=.23,g=.8,b=1},ROGUE={r=1,g=.96,b=.4}}
-UI.SetUnitFrameStyle("class")
-assert(settings.unitFrameStyle=="class" and UI.player.health.r==.23 and UI.raid[1].health.r==.23)
-assert(UI.target.health.r==Color.danger[1])
-UI.SetUnitFrameStyle("dark")
-assert(UI.player.health.r==.22 and UI.player.health.flowAccent.visible)
-assert(UI.target.health.r==Color.danger[1] and not UI.target.health.flowAccent)
-UI.SetUnitFrameStyle("flow")
-assert(not UI.player.health.flowAccent.visible and UI.player.health.r==Color.success[1])
+for _, legacy in ipairs({"class","flow","dark","obsolete",false,{}}) do
+    settings.unitFrameStyle = legacy
+    for _,frame in ipairs({UI.player,UI.raid[1],UI.target}) do frame.scripts.OnEvent(frame,"UNIT_FACTION") end
+    assert(settings.unitFrameStyle == legacy and UI.player.health.r==.23 and UI.raid[1].health.r==.23)
+    assert(UI.target.health.r==Color.danger[1])
+end
 env.UnitCanAttack = function() return false end
 UI.target.scripts.OnEvent(UI.target, "UNIT_FACTION")
-assert(UI.target.health.r == Color.success[1] and UI.target.level.text == "+ 5")
+assert(UI.target.health.r == .23 and UI.target.level.text == "+ 5")
+env.UnitIsPlayer = function() return false end
+UI.target.scripts.OnEvent(UI.target, "UNIT_FACTION")
+assert(UI.target.health.r == Color.success[1])
+env.UnitIsPlayer = function() return true end
 local party = frames.Foreverbuddyui_party1Group
 assert(party.auraStrip.debuffs and party.attributes.type1 == "target" and party.attributes.type2 == "togglemenu")
 assert(party.role.text == "+" and party.health.height == 8 and UI.raid[40].debuffs)
@@ -122,6 +126,7 @@ assert(party.partyTints.warn.alpha==secret and party.auraStrip.unit=="party1")
 assert(party.partyTints.high.value==secret and party.partyTints.low.max==secret)
 assert(party.partyTints.low.height==46 and party.partyTints.low.width==party.health.width)
 assert(not UI.raid[1].partyTints and not UI.player.partyTints)
+party.scripts.OnEvent(party,"UNIT_FACTION")
 local hp,maximum,percent=env.UnitHealth,env.UnitHealthMax,env.UnitHealthPercent
 env.UnitHealthMax=function() return 200 end
 env.UnitHealthPercent=function(unit,_,curve)
@@ -130,7 +135,6 @@ env.UnitHealthPercent=function(unit,_,curve)
         if env.UnitHealth(unit)/200>=curve[i][1] then return curve[i][2] end
     end
 end
-UI.SetUnitFrameStyle("class")
 combat=true
 for _,sample in ipairs({{100,"high"},{60,"high"},{59,"warn"},{41,"warn"},{40,"low"},{0,"low"},{85,"high"}}) do
     env.UnitHealth=function() return sample[1]*2 end
@@ -147,13 +151,11 @@ loadModule("UnitFrames/RaidTest")
 UI.RaidTest("5")
 assert(UI.partyPreview.visible and #UI.partyPreview.cells==5 and not UI.raidPreview)
 assert(UI.partyPreview.cells[3].health.value==54 and UI.partyPreview.cells[3].point[4]==176)
-UI.SetUnitFrameStyle("class")
 local cells=UI.partyPreview.cells
 assert(cells[2].health.r==.23 and cells[3].health.g==.96)
 assert(cells[3].partyTints.warn.alpha==1 and cells[3].partyTints.warn.r==Color.gold[1])
 assert(cells[5].partyTints.low.alpha==1 and cells[5].partyTints.low.g==Color.danger[2])
 assert(cells[5].partyTints.low.value==32 and cells[5].health.value==32)
-UI.SetUnitFrameStyle("flow")
 UI.RaidTest("off")
 assert(not UI.partyPreview.visible)
 for _, size in ipairs({{1366,768}, {1920,1080}, {2560,1440}, {3440,1440}}) do

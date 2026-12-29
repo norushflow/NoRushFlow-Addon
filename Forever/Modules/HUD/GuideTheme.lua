@@ -2,10 +2,11 @@ local _, Project = ...
 Project.Register("Forever", "UI", function(_, UI)
 -- Use Zygor’s public skin registry. Keep the four built-in style identities,
 -- frame geometry, navigation art and profiles. Only in-memory paint changes.
-local C = UI.Style.Color
-local surface = {bgFile=UI.Style.WHITE, edgeFile=UI.Style.WHITE, edgeSize=1,
+local Style = Project.GuideStyle
+local C = Style.Color
+local surface = {bgFile=Style.WHITE, edgeFile=Style.WHITE, edgeSize=1,
     insets={left=1, right=1, top=1, bottom=1}}
-local fill = {bgFile=UI.Style.WHITE}
+local fill = {bgFile=Style.WHITE}
 local accents = {
     MainBackdrop=surface, MainBackdropColor=C.background, MainBackdropBorderColor=C.border,
     Backdrop=surface, BackdropColor=C.inset, BackdropBorderColor=C.border,
@@ -76,7 +77,7 @@ function UI.GuideTheme(z, enabled)
         if #changes == 0 then return end
         if CreateFont then
             probe = probe or CreateFont("NoRushFlowForeverGuideFont")
-            UI.Style.Font(probe, 14)
+            Style.Font(probe, 14)
             local file = probe:GetFont()
             if file then
                 replace(z, "Font", file)

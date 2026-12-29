@@ -20,14 +20,28 @@ function UI.CreateClassPower()
         UI.StyleFadedBar(segment, true)
         holder.segments[i] = segment
     end
-    local function layout(count)
-        if holder.count == count then return end
-        local width = (148-(count-1)*2)/count
+    local function layout(count, mode)
+        -- Only the Brewmaster meter meets the player's upper edge. It sits
+        -- entirely outside the HP rectangle. Use its actual local width,
+        -- including in scaled layouts. All other specs keep the old anchor.
+        local wide
+        if mode == "stagger" and UI.player.health and UI.player.power and UI.player.GetWidth then
+            local w = UI.player:GetWidth()
+            if UI.Public(w) and type(w) == "number" and w >= 148 then wide = w end
+        end
+        if holder.count == count and holder.dockWidth == wide then return end
+        if holder.dockWidth ~= wide then
+            holder:ClearAllPoints()
+            holder:SetSize(wide or 148, wide and 5 or 10)
+            holder:SetPoint("BOTTOMLEFT", UI.player, "TOPLEFT", wide and 0 or Style.Spacing.gap, wide and 0 or 5)
+            holder.dockWidth = wide
+        end
+        local width = ((wide or 148)-(count-1)*2)/count
         for i, segment in ipairs(holder.segments) do
             if i <= count then
                 segment:ClearAllPoints()
                 segment:SetPoint("LEFT", holder, "LEFT", (i-1)*(width+2), 0)
-                segment:SetSize(width, 8)
+                segment:SetSize(width, wide and 5 or 8)
                 segment:Show()
             else segment:Hide() end
         end
@@ -142,7 +156,7 @@ function UI.CreateClassPower()
                 holder.lastCounts[kind] = count
             elseif holder.lastCounts and holder.lastCounts[kind] then count = holder.lastCounts[kind] end
         end
-        layout(count)
+        layout(count, mode)
         -- Power events fire many times a second; recolour only when colour or count change.
         if holder.tint ~= color or holder.tintCount ~= count then
             for i=1,count do holder.segments[i]:SetStatusBarColor(color.r, color.g, color.b) end

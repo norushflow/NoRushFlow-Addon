@@ -47,7 +47,7 @@ function NRF.LoadConsumables()
     local requestInfo = C_Item and C_Item.RequestLoadItemDataByID
     local isCached = C_Item and C_Item.IsItemDataCachedByID
     local getCooldown = containers and containers.GetItemCooldown or GetItemCooldown
-    local style = NRF.Style
+    local style = NRF.Style.menu or NRF.Style
     local positions = NRF.char.consumables
     if type(positions) ~= "table" then
         positions = {}
@@ -90,7 +90,7 @@ function NRF.LoadConsumables()
     end
 
     local function selectBar(bar)
-        if selectedBar then selectedBar.label:SetTextColor(unpack(style.Color.gold)) end
+        if selectedBar then selectedBar.label:SetTextColor(unpack(style.Color.accent)) end
         selectedBar = bar
         if selectedBar then
             selectedBar.label:SetTextColor(unpack(style.Color.text))
@@ -124,7 +124,7 @@ function NRF.LoadConsumables()
         handle:SetFrameLevel(bar:GetFrameLevel() + 2)
         handle:SetHeight(HEADER)
         handle:EnableMouse(true)
-        local label = style.Text(handle, "small", style.Color.gold)
+        local label = style.Text(handle, "small", style.Color.accent)
         bar.label = label
         label:SetPoint("LEFT", INSET, 0)
         label:SetText(title)

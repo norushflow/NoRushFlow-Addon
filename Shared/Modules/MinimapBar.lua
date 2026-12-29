@@ -30,6 +30,8 @@ local IGNORE = {
 -- Map pins and waypoints (Zygor pointer, HereBeDragons, GatherMate, TomTom ...) are never addon buttons.
 local PIN_WORDS = {"pin", "pointer", "waypoint", "arrow", "dot", "marker", "poi", "route", "path", "node",
     "hbd", "herebedragons", "gathermate", "tomtom", "questie", "blip"}
+-- Addon buttons whose own name contains one of these words.
+local BUTTONS = {FollowTheArrowMinimapButton = true}
 local function isPin(lower)
     for _, word in ipairs(PIN_WORDS) do
         if lower:find(word, 1, true) then return true end
@@ -78,7 +80,7 @@ local function looksLikeButton(frame, fromGlobals)
     local name = frame.GetName and frame:GetName()
     if name and (IGNORE[name] or name:find("^NoRushFlow")) then return false end
     if name and name:find("^LibDBIcon10_") then return true end
-    if name and isPin(name:lower()) then return false end
+    if name and not BUTTONS[name] and isPin(name:lower()) then return false end
     if not frame.IsObjectType or not frame:IsObjectType("Button") then return false end
     local width, height = frame:GetWidth(), frame:GetHeight()
     if type(width) ~= "number" or type(height) ~= "number" or width < 16 or width > 50 or height < 16 or height > 50 then

@@ -5,6 +5,7 @@ local uiDB = config.account.ui
 local _, UI = ...
 local Style = UI.Style
 local Color = Style.Color
+local look = Style.look
 local frames = {}
 local partyFrames = {}
 -- Percent colours by remaining health. Health percentages are secret in
@@ -47,7 +48,7 @@ function UI.StyleUnitSurface(frame, status, compact)
         local background = frame:CreateTexture(nil, "BACKGROUND")
         background:SetAllPoints(frame)
         background:SetColorTexture(Color.background[1], Color.background[2], Color.background[3], .86)
-        Style.Border(frame, frame.partyCell and {.75,.84,.83,.16} or nil)
+        Style.Border(frame, frame.partyCell and Color.cellEdge or nil)
     end
     UI.StyleStatusBar(status)
 end
@@ -61,112 +62,22 @@ local function relation(unit)
     if UI.Public(friend) and friend then return Color.success, "+ " end
     return Color.muted, ""
 end
+UI.UnitRelation = relation
 
-local dark = {.22,.28,.31}
-local function classColor(unit)
-    if not UnitClass or not RAID_CLASS_COLORS then return end
-    if unit == "pet" then unit = "player" end
-    if unit ~= "player" and UnitIsPlayer then
-        local player = UnitIsPlayer(unit)
-        if not UI.Public(player) or not player then return end
-    end
-    local _, token = UnitClass(unit)
-    if UI.Public(token) then return RAID_CLASS_COLORS[token] end
-end
-
-local function paint(bar, mode, base, class)
-    local r,g,b = unpack(base)
-    if class and mode ~= "flow" then r,g,b = class.r,class.g,class.b end
-    if mode == "dark" then
-        if not bar.flowAccent then
-            local line = bar:CreateTexture(nil,"OVERLAY")
-            line:SetPoint("TOPLEFT",bar,"TOPLEFT")
-            line:SetPoint("TOPRIGHT",bar,"TOPRIGHT")
-            line:SetHeight(1)
-            bar.flowAccent = line
-        end
-        bar.flowAccent:SetColorTexture(r,g,b,.9)
-        bar.flowAccent:Show()
-        bar:SetStatusBarColor(unpack(dark))
-    else
-        if bar.flowAccent then bar.flowAccent:Hide() end
-        bar:SetStatusBarColor(r,g,b)
-    end
-end
-
-local function currentStyle()
-    local key = uiDB.unitFrameStyle
-    return (key == "class" or key == "dark") and key or "flow"
+local function paint(bar, color, fallback)
+    if color then bar:SetStatusBarColor(color.r, color.g, color.b)
+    else bar:SetStatusBarColor(unpack(fallback)) end
 end
 
 local function paintUnit(frame, base)
-    local mode = base == Color.success and currentStyle() or "flow"
-    paint(frame.health,mode,base,mode ~= "flow" and classColor(frame.unit))
+    local unit = frame.unit == "pet" and "player" or frame.unit
+    paint(frame.health, base == Color.success and NRF.UnitClassColor(unit), base)
 end
 
 local samples = {"WARRIOR","MAGE","ROGUE","PRIEST","DRUID"}
 function UI.PaintSample(cell, index)
     local class = RAID_CLASS_COLORS and RAID_CLASS_COLORS[samples[(index-1)%5+1]]
-    paint(cell.health,currentStyle(),Color.success,class)
-end
-
-local pickers = {}
-function UI.SetUnitFrameStyle(key)
-    if key ~= "flow" and key ~= "class" and key ~= "dark" then return end
-    uiDB.unitFrameStyle = key
-    for _,frame in ipairs(frames) do
-        if UnitExists(frame.unit) then paintUnit(frame,frame.role and Color.success or relation(frame.unit)) end
-    end
-    for _,name in ipairs({"partyPreview","raidPreview"}) do
-        if UI[name] then
-            for i,cell in ipairs(UI[name].cells) do UI.PaintSample(cell,i) end
-        end
-    end
-    for _,refresh in ipairs(pickers) do refresh() end
-end
-
--- Setup and the options panel share one account setting and live previews.
-function NRF.BuildForeverFramePicker(parent, style, width, centered)
-    local function tr(de,en) return GetLocale()=="deDE" and de or NRF.Inline(de,en) end
-    local picker = CreateFrame("Frame",nil,parent)
-    picker.buttons = {}
-    picker:SetSize(width,68)
-    local title = style.Text(picker,"body")
-    title:SetPoint(centered and "TOP" or "TOPLEFT",0,0)
-    if centered then title:SetJustifyH("CENTER") end
-    title:SetText(tr("Wie sollen deine Unitframes aussehen?","How should your unit frames look?"))
-    local choices = {{"flow","Flow"},{"class",tr("Klassenfarben","Class colours")},{"dark","Dark Mode"}}
-    local size = (width-12)/3
-    local class = classColor("player") or {r=.41,g=.8,b=.94}
-    local function refresh()
-        for _,choice in ipairs(choices) do
-            choice.mark:SetAlpha(choice[1]==currentStyle() and 1 or 0)
-        end
-    end
-    for i,choice in ipairs(choices) do
-        local key = choice[1]
-        local button = style.Button(CreateFrame("Button",nil,picker,"UIPanelButtonTemplate"))
-        picker.buttons[key] = button
-        button:SetSize(size,26)
-        button:SetPoint("TOPLEFT",(i-1)*(size+6),-21)
-        button:SetText(choice[2])
-        button:SetScript("OnClick",function() UI.SetUnitFrameStyle(key) end)
-        local preview = CreateFrame("StatusBar",nil,picker)
-        preview:SetSize(size-6,8)
-        preview:SetPoint("TOP",button,"BOTTOM",0,-2)
-        UI.StyleStatusBar(preview)
-        preview:SetMinMaxValues(0,100)
-        preview:SetValue(82)
-        paint(preview,key,Color.success,class)
-        local mark = picker:CreateTexture(nil,"OVERLAY")
-        mark:SetPoint("TOP",preview,"BOTTOM",0,-3)
-        mark:SetSize(24,2)
-        mark:SetColorTexture(unpack(Color.gold))
-        choice.mark = mark
-    end
-    pickers[#pickers+1] = refresh
-    refresh()
-    return picker
+    paint(cell.health, class, Color.success)
 end
 
 local function updateIdentity(frame)
@@ -176,7 +87,9 @@ local function updateIdentity(frame)
         local role = UnitGroupRolesAssigned(unit)
         local marker = UI.Public(role) and (role == "TANK" and "T" or role == "HEALER" and "+")
         frame.role:SetText(marker or "")
-        if frame.partyCell then frame.name:SetWidth(marker and 51 or 78) end
+        if frame.partyCell then
+            frame.name:SetWidth(marker and 51 or 78)
+        end
         paintUnit(frame,Color.success)
         return
     end
@@ -211,6 +124,7 @@ local function setHealth(frame, hpMax, hp, previewBand)
 end
 
 local function update(frame, event)
+    if frame.LookUpdate then return frame:LookUpdate(event) end
     local unit = frame.unit
     -- The targettarget alias can change between polls; always refresh it fully.
     if unit == "targettarget" then event = nil end
@@ -269,14 +183,19 @@ end
 
 -- The preview and secure party buttons use the same face and spacing.
 function UI.PartyFace(frame, i, parent, sample)
+    frame:SetPoint("TOPLEFT",parent,"TOPLEFT",(i-1)*(look and UI.LookCells.party.step or 88),0)
+    if look then
+        UI.LookCell(frame,"party")
+        if sample then UI.LookSample(frame,i) end
+        return
+    end
     frame.partyCell = true
     frame:SetSize(84,56)
-    frame:SetPoint("TOPLEFT",parent,"TOPLEFT",(i-1)*88,0)
     frame.health = bar(frame,1,-47,82,8)
     UI.StyleUnitSurface(frame,frame.health,true)
     frame.health:SetStatusBarColor(unpack(Color.success))
     frame.partyTints = {}
-    for key, color in pairs({high=Color.success, warn=Color.gold, low=Color.danger}) do
+    for key, color in pairs({high=Color.success, warn=Color.warning, low=Color.danger}) do
         local tint = bar(frame,1,-1,82,46)
         tint:SetStatusBarTexture(Style.WHITE)
         tint:SetStatusBarColor(color[1],color[2],color[3],key == "high" and .22 or key == "warn" and .32 or .46)
@@ -291,7 +210,7 @@ function UI.PartyFace(frame, i, parent, sample)
     frame.name:SetWordWrap(false)
     if sample then
         local band = sample <= 40 and "low" or sample < 60 and "warn" or "high"
-        local color = band == "low" and Color.danger or band == "warn" and Color.gold or Color.text
+        local color = band == "low" and Color.danger or band == "warn" and Color.warning or Color.text
         frame.percent = UI.Text(overlay,12,"CENTER",nil,0,-5,color)
         frame.percent:SetFormattedText(band == "high" and "%d %%" or "! %d %%",sample)
         setHealth(frame,100,sample,band)
@@ -302,15 +221,20 @@ end
 local function unitFrame(unit, width, height, compact, parent, partyIndex)
     local frame = CreateFrame("Button", "Foreverbuddyui_"..unit..(compact and "Group" or ""), parent, "SecureUnitButtonTemplate")
     frame.unit = unit
+    local small = unit == "pet" or unit == "targettarget"
+    local primary = unit == "player" or unit == "target"
     frame:SetSize(width, height)
     frame:SetAttribute("unit", unit)
     frame:SetAttribute("type1", "target")
     frame:SetAttribute("type2", "togglemenu")
     frame:RegisterForClicks("AnyUp")
-    local small = unit == "pet" or unit == "targettarget"
-    local primary = unit == "player" or unit == "target"
     local overlay
-    if partyIndex then
+    if look then
+        if partyIndex then UI.PartyFace(frame,partyIndex,parent)
+        elseif compact then UI.LookCell(frame,"raid")
+        else UI.LookFrame(frame,unit) end
+        if compact then UI.LookAuras(frame,unit) end
+    elseif partyIndex then
         overlay = UI.PartyFace(frame,partyIndex,parent)
     elseif compact then
         -- Preserve the full secure hit box and the bottom row for private debuffs.
@@ -322,6 +246,7 @@ local function unitFrame(unit, width, height, compact, parent, partyIndex)
         frame.health = bar(frame, 0, life + power + 3 - height, width, life)
         frame.power = bar(frame, 0, power - height, width, power)
     end
+    if not look then
     if not partyIndex then
         UI.StyleUnitSurface(frame, frame.health, compact)
         UI.StyleStatusBar(frame.power)
@@ -333,7 +258,7 @@ local function unitFrame(unit, width, height, compact, parent, partyIndex)
     local percentSize = partyIndex and 12 or compact and 9 or 19
     frame.percent = UI.Text(overlay, percentSize, percentPoint, nil, 0, percentY, Color.text)
     if percentAlpha.warn then
-        frame.percentWarn = UI.Text(overlay, percentSize, percentPoint, nil, 0, percentY, Color.gold)
+        frame.percentWarn = UI.Text(overlay, percentSize, percentPoint, nil, 0, percentY, Color.warning)
         frame.percentLow = UI.Text(overlay, percentSize, percentPoint, nil, 0, percentY, Color.danger)
     end
     if partyIndex then
@@ -367,6 +292,7 @@ local function unitFrame(unit, width, height, compact, parent, partyIndex)
         end
     end
     frame.name:SetWordWrap(false)
+    end
     frame:SetScript("OnEnter", function(self)
         UI.ShowUnitTooltip(self, compact)
     end)
@@ -377,6 +303,12 @@ local function unitFrame(unit, width, height, compact, parent, partyIndex)
     end
     frame:RegisterEvent("PLAYER_ENTERING_WORLD")
     frame:RegisterEvent("GROUP_ROSTER_UPDATE")
+    if look and compact then
+        frame:RegisterEvent("PLAYER_TARGET_CHANGED") -- the mark of the chosen member
+        for _, event in ipairs({"UNIT_IN_RANGE_UPDATE", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_HEAL_PREDICTION"}) do
+            pcall(frame.RegisterUnitEvent, frame, event, unit)
+        end
+    end
     if unit == "target" or unit == "targettarget" then frame:RegisterEvent("PLAYER_TARGET_CHANGED") end
     if unit == "focus" then frame:RegisterEvent("PLAYER_FOCUS_CHANGED") end
     if unit == "pet" then frame:RegisterUnitEvent("UNIT_PET", "player") end
@@ -412,21 +344,22 @@ local function auraAccessAllowed()
     local restricted = C_Secrets.ShouldAurasBeSecret()
     return UI.Public(restricted) and not restricted
 end
-local function addAuras(parent, unit, count, size, filter, offset, inset)
+local function addAuras(parent, unit, count, size, filter, offset, inset, gap)
     if not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex then return end
     -- These are unprotected children: aura visibility never controls the unit button.
+    gap = gap or 2
     local host = CreateFrame("Frame", nil, parent)
-    host:SetSize(count*(size+2), size)
+    host:SetSize(count*(size+gap), size)
     host:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", inset or 0, offset)
     local icons = {}
     for i=1,count do
         local icon = CreateFrame("Frame", nil, host)
         icon:SetSize(size, size)
-        icon:SetPoint("LEFT", host, "LEFT", (i-1)*(size+2), 0)
+        icon:SetPoint("LEFT", host, "LEFT", (i-1)*(size+gap), 0)
         icon.image = icon:CreateTexture(nil, "ARTWORK")
         icon.image:SetAllPoints()
         icon.image:SetTexCoord(.07, .93, .07, .93)
-        Style.Border(icon, Style.Color.border, "OVERLAY")
+        Style.Border(icon, look and look.edge or Style.Color.border, "OVERLAY")
         icon:EnableMouse(true)
         icon:SetScript("OnEnter", function(self)
             if not auraAccessAllowed() then UI.HideUnitTooltip(); return end
@@ -482,7 +415,8 @@ local function addAuras(parent, unit, count, size, filter, offset, inset)
 end
 local function createGroupFrames()
     UI.group = CreateFrame("Frame", "ForeverbuddyuiGroup", UIParent, "SecureHandlerStateTemplate")
-    UI.group:SetSize(436, 56)
+    UI.group:SetSize(look and UI.LookCells.row or 436, 56)
+    if look then look.Ground(UI.group, "Shade", look.field, 30, 20, 4) end
     -- The secure driver controls the row, and each fixed slot follows its unit.
     -- Keep visibility independent of the layout work deferred during combat.
     RegisterStateDriver(UI.group, "visibility",
@@ -505,6 +439,12 @@ local function createGroupFrames()
         RegisterStateDriver(frame, "visibility", "[petbattle] hide; [vehicleui] hide; [group:raid,@"..unit..",exists] show; hide")
         UI.raid[i] = frame
     end
+    if look then
+        UI.raidField = UI.LookField(UI.raidAnchor)
+        RegisterStateDriver(UI.raidField, "visibility", "[petbattle][vehicleui] hide; [group:raid] show; hide")
+        UI.raidField:RegisterEvent("GROUP_ROSTER_UPDATE")
+        UI.raidField:SetScript("OnEvent", function(self) self:Refresh(GetNumGroupMembers(), UI.raidSlotScale or 1) end)
+    end
 end
 
 function UI.CreateUnits()
@@ -518,12 +458,16 @@ function UI.CreateUnits()
     UI.player = unitFrame("player", 300, 46, false, UIParent)
     UI.target = unitFrame("target", 300, 46, false, UIParent)
     UI.targettarget = unitFrame("targettarget", 148, 28, false, UIParent)
-    Style.Font(UI.targettarget.name, 12)
-    setPercentFont(UI.targettarget, 11)
+    if not look then
+        Style.Font(UI.targettarget.name, 12)
+        setPercentFont(UI.targettarget, 11)
+    end
     RegisterStateDriver(UI.targettarget, "visibility", "[petbattle] hide; [@targettarget,exists] show; hide")
     UI.focus = unitFrame("focus", 240, 38, false, UIParent)
-    Style.Font(UI.focus.name, 15)
-    setPercentFont(UI.focus, 14)
+    if not look then
+        Style.Font(UI.focus.name, 15)
+        setPercentFont(UI.focus, 14)
+    end
     RegisterStateDriver(UI.focus, "visibility", "[petbattle] hide; [@focus,exists] show; hide")
     addAuras(UI.focus, "focus", 10, 15, "HARMFUL", -3)
     UI.bossAnchor = CreateFrame("Frame", nil, UIParent)
@@ -532,19 +476,28 @@ function UI.CreateUnits()
     for i=1,MAX_BOSS_FRAMES or 5 do
         local unit = "boss"..i
         local boss = unitFrame(unit, 240, 38, false, UI.bossAnchor)
-        Style.Font(boss.name, 15)
-        setPercentFont(boss, 14)
+        if not look then
+            Style.Font(boss.name, 15)
+            setPercentFont(boss, 14)
+        end
         boss:SetPoint("TOPLEFT", UI.bossAnchor, "TOPLEFT", 0, -(i-1)*88)
         RegisterStateDriver(boss, "visibility", "[petbattle] hide; [@"..unit..",exists] show; hide")
         addAuras(boss, unit, 10, 15, "HARMFUL", -3)
         UI.bosses[i] = boss
     end
     UI.pet = unitFrame("pet", 148, 28, false, UIParent)
-    Style.Font(UI.pet.name, 12)
-    setPercentFont(UI.pet, 11)
+    if not look then
+        Style.Font(UI.pet.name, 12)
+        setPercentFont(UI.pet, 11)
+    end
     RegisterStateDriver(UI.pet, "visibility", "[petbattle] hide; [vehicleui] hide; [@pet,exists] show; hide")
-    addAuras(UI.target, "target", 12, 15, "HELPFUL", -4, 8)
-    addAuras(UI.target, "target", 12, 15, "HARMFUL", -22, 8)
+    if look then
+        addAuras(UI.target, "target", 12, 17, "HELPFUL", -18, 0, 3.5)
+        addAuras(UI.target, "target", 12, 17, "HARMFUL", -38, 0, 3.5)
+    else
+        addAuras(UI.target, "target", 12, 15, "HELPFUL", -4, 8)
+        addAuras(UI.target, "target", 12, 15, "HARMFUL", -22, 8)
+    end
     RegisterStateDriver(UI.player, "visibility", "[petbattle] hide; [vehicleui] hide; show")
     RegisterStateDriver(UI.target, "visibility", "[petbattle] hide; [@target,exists] show; hide")
     if uiDB.groupFrames ~= false then createGroupFrames() end
@@ -558,8 +511,9 @@ function UI.PositionUnits()
     -- Align unit centres with the upper action row (38 above block centre).
     -- Each unit frame keeps a 20-point gap to the central action block.
     UI.Anchor(UI.combatAnchor, "combatOrigin", "BOTTOM", 0, h*.278-23)
-    UI.Anchor(UI.player, "player", "RIGHT", -20, 38, UI.combatAnchor, "LEFT")
-    UI.Anchor(UI.target, "target", "LEFT", 20, 38, UI.combatAnchor, "RIGHT")
+    local gap, rise, above = look and 14 or 20, look and 56 or 38, look and 18 or 32
+    UI.Anchor(UI.player, "player", "RIGHT", -gap, rise, UI.combatAnchor, "LEFT")
+    UI.Anchor(UI.target, "target", "LEFT", gap, rise, UI.combatAnchor, "RIGHT")
     if UI.group then
         local custom = uiDB.positions.group or uiDB.positions.combatOrigin
         UI.partyScale = custom and 1 or math.max(.85, math.min(1.35, h/1080))
@@ -573,7 +527,7 @@ function UI.PositionUnits()
         UI.PositionRaid(true)
     end
     UI.targettarget:ClearAllPoints()
-    UI.targettarget:SetPoint("BOTTOMRIGHT", UI.target, "TOPRIGHT", 0, 32)
+    UI.targettarget:SetPoint("BOTTOMRIGHT", UI.target, "TOPRIGHT", 0, above)
     UI.Anchor(UI.bossAnchor, "bosses", "TOPRIGHT", -390, -410)
     if uiDB.positions.focus then
         UI.Anchor(UI.focus, "focus", "TOPRIGHT", -390, -314)
@@ -582,21 +536,23 @@ function UI.PositionUnits()
         UI.focus:SetPoint("BOTTOMLEFT", UI.bossAnchor, "TOPLEFT", 0, 58)
     end
     UI.pet:ClearAllPoints()
-    UI.pet:SetPoint("BOTTOMLEFT", UI.player, "TOPLEFT", 0, 32)
+    UI.pet:SetPoint("BOTTOMLEFT", UI.player, "TOPLEFT", 0, above)
 end
 -- Reserve the complete 5 x 8 grid between the guide and chat, even while
 -- solo. A raid formed in combat can then grow to forty without any relayout.
 local gridWidth, gridHeight = 5*59-3, 8*60-2
 function UI.RaidCell(index)
+    if look then return UI.LookRaidCell(index) end
     return ((index-1)%5)*59, -math.floor((index-1)/5)*60
 end
 function UI.RaidLayout(count)
+    if look then return UI.LookRaidLayout(count) end
     local h, w = UIParent:GetHeight(), UIParent:GetWidth()
     local top = math.min(h*.30, math.max(216, h*.23))
     local left = math.max(12, math.min(36, math.floor(h/30)))
     local available = h - top - h*.20
     -- Leave room for the player's 300-wide frame beside the action grid.
-    local width = math.max(gridWidth*.7, w/2 - 132 - 20 - 300 - left - 12)
+    local width = math.max(gridWidth*.7, w/2 - ((UI.cooldownFrames and 132 or math.max(132, UI.combatAnchor:GetWidth()/2)) + 20 + 300) - left - 12)
     local preferred = 1
     if UI.Public(count) and type(count) == "number" then
         if count <= 10 then preferred = 1.5
@@ -604,6 +560,13 @@ function UI.RaidLayout(count)
     end
     local scale = math.min(preferred, available/gridHeight, width/gridWidth)
     return scale, gridWidth*scale, gridHeight*scale, left, -top
+end
+-- A moved action block takes the raid along like the group, unless the raid has its own place.
+function UI.AnchorRaid(frame, x, y)
+    if look and uiDB.positions.combatOrigin and not uiDB.positions.raid then
+        frame:ClearAllPoints()
+        frame:SetPoint("TOP", UI.playerCastAnchor, "BOTTOM", 0, -38)
+    else UI.Anchor(frame, "raid", "TOPLEFT", x, y) end
 end
 function UI.PositionRaid(reanchor)
     if not UI.raid or InCombatLockdown() then return end
@@ -618,11 +581,12 @@ function UI.PositionRaid(reanchor)
     local scale, width, height, x, y = UI.RaidLayout(GetNumGroupMembers())
     if reanchor or UI.raidSlotScale ~= scale then
         UI.raidAnchor:SetSize(width, height)
-        UI.Anchor(UI.raidAnchor, "raid", "TOPLEFT", x, y)
+        UI.AnchorRaid(UI.raidAnchor, x, y)
     end
     if UI.raidSlotScale ~= scale then
         for _, frame in ipairs(UI.raid) do frame:SetScale(scale) end
         UI.raidSlotScale = scale
     end
+    if UI.raidField then UI.raidField:Refresh(GetNumGroupMembers(), scale) end
 end
 end)

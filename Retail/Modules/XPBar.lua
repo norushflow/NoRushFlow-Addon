@@ -6,18 +6,19 @@ local Color = Style.Color
 -- XP bar like the Forever one, in the place of Blizzard's first status bar at the top centre (Progress.lua
 -- positions it). Current XP, rested bonus and the XP of finished quests; the tooltip names the values.
 local skinOn = not (config and config.account and config.account.ui and config.account.ui.blizzardSkin == false)
-local P = NRF.AuroraMenu and NRF.AuroraMenu(Style).Palette
+local P = NRF.AuroraMenu and NRF.LookMenu(Style).Palette
 local XP = {}
 UI.XPBar = XP
 
-local SEGMENTS, LINE = 20, 14
+local LOOK = skinOn and UI.LookStyle
+local SEGMENTS, LINE = 20, LOOK and 4 or 14
 -- Aurora palette (follows the chosen variant); the Forever colours when the skin is off.
 local function pick(key, fallback)
     local color = skinOn and P and P[key]
     return color and {color[1], color[2], color[3]} or fallback
 end
 local GOLD, AMBER = pick("mint", {1, .82, .44}), pick("mint", {.93, .58, .34})
-local RESTED, QUESTS = pick("info", {.55, .80, .94}), pick("amber", {.51, .84, .44})
+local RESTED, QUESTS = pick("info", {.55, .80, .94}), pick("success", {.51, .84, .44})
 local de = GetLocale() == "deDE"
 local COMMA = {deDE = true, frFR = true, esES = true, itIT = true, ptBR = true, ruRU = true}
 local function tr(german, english) return de and german or NRF.Inline(german, english) end
@@ -145,12 +146,13 @@ local function create()
     frame.line = line
     local track = line:CreateTexture(nil, "BACKGROUND")
     track:SetAllPoints(line)
+    local steel = skinOn and P and P.plate and P.focus
     local back = skinOn and P and P.sunken
-    if back then track:SetColorTexture(back[1], back[2], back[3], 1) else track:SetColorTexture(0, 0, 0, .55) end
+    if back then track:SetColorTexture(back[1], back[2], back[3], steel and .84 or 1) else track:SetColorTexture(0, 0, 0, .55) end
     frame.quests = bar(line, QUESTS, .55, 1)
-    frame.rested = bar(line, RESTED, .45, 2)
+    frame.rested = bar(line, RESTED, steel and .36 or .45, 2)
     frame.xp = bar(line, GOLD, 1, 3)
-    -- Gold with a warm amber end, like the HUD accents.
+    -- The XP endpoint is separate from the rested and quest overlays.
     local fill = frame.xp:GetStatusBarTexture()
     if fill.SetGradient and CreateColor then
         fill:SetGradient("HORIZONTAL", CreateColor(AMBER[1], AMBER[2], AMBER[3], 1), CreateColor(GOLD[1], GOLD[2], GOLD[3], 1))
@@ -162,19 +164,24 @@ local function create()
     sheen:SetPoint("TOPLEFT")
     sheen:SetPoint("TOPRIGHT")
     sheen:SetHeight(1)
-    sheen:SetColorTexture(1, 1, 1, .12)
+    sheen:SetColorTexture(1, 1, 1, steel and .04 or .12)
     frame.ticks = {}
     for i = 1, SEGMENTS - 1 do
         local tick = top:CreateTexture(nil, "OVERLAY")
-        tick:SetColorTexture(0, 0, 0, .55)
+        tick:SetColorTexture(0, 0, 0, steel and .28 or .55)
         tick:SetWidth(1)
         frame.ticks[i] = tick
     end
     frame.spark = top:CreateTexture(nil, "OVERLAY", nil, 2)
-    frame.spark:SetColorTexture(1, .95, .80, .9)
-    frame.spark:SetSize(2, LINE)
-    local rim = skinOn and P and P.rim or {.3, .3, .3, .9}
-    local edge = Style.Panel and Style.Panel(top, 1, 1)
+    if skinOn and P and P.focus then frame.spark:SetColorTexture(1, 1, 1, .95)
+    else frame.spark:SetColorTexture(1, .95, .80, .9) end
+    frame.spark:SetSize(steel and 1 or 2, LINE)
+    local rim = steel and P.rimSoft or skinOn and P and P.rim or {.3, .3, .3, .9}
+    -- The status bars sit above their parent. Put the quiet one-pixel
+    -- rim on their overlay, never underneath the opaque current XP.
+    local direct = steel and Style.Border
+    if direct then Style.Border(top, rim, "OVERLAY", 0) end
+    local edge = not direct and Style.Panel and Style.Panel(top, 1, 1)
     if edge then
         edge:SetAllPoints(line)
         edge:SetBackdropColor(0, 0, 0, 0)
@@ -183,6 +190,24 @@ local function create()
     end
     frame.text = Style.Text(top, "small", Color.text, "OUTLINE")
     frame.text:SetPoint("CENTER", line, "CENTER", 0, 0)
+    if skinOn and P and P.plate then
+        -- Centered full-height inset, like the reference. Font and
+        -- backing stay independent of rested, quest and current XP.
+        if UI.Kompakt and UI.Kompakt.Font then UI.Kompakt.Font(frame.text, 12, "", P.ink) end
+        local label = top:CreateTexture(nil, "OVERLAY", nil, 3)
+        label:SetPoint("CENTER", line, "CENTER")
+        label:SetHeight(LINE)
+        label:SetColorTexture(P.plate[1], P.plate[2], P.plate[3], .86)
+        frame.label = label
+        frame.text:SetDrawLayer("OVERLAY", 4)
+        if LOOK then
+            -- A line of light: the numbers come with the mouse, like in Forever.
+            LOOK.Face(frame.text, 12, P.ink, "OUTLINE")
+            frame.text:Hide()
+            label:SetAlpha(0)
+            frame:SetHitRectInsets(0, 0, -2, -8)
+        end
+    end
     frame:SetScript("OnSizeChanged", function() XP.Update() end)
     frame:SetScript("OnEnter", function(self)
         local state = self.state
@@ -198,6 +223,10 @@ local function create()
         GameTooltip:Show()
     end)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    if LOOK then
+        frame:HookScript("OnEnter", function() frame.text:Show() end)
+        frame:HookScript("OnLeave", function() frame.text:Hide() end)
+    end
     return frame
 end
 
@@ -209,7 +238,7 @@ local function anchor()
         frame:SetPoint("TOPRIGHT", blizzard, "TOPRIGHT", 0, 0)
     else
         frame:SetPoint("TOP", UIParent, "TOP", 0, -2)
-        frame:SetWidth(571)
+        frame:SetWidth(LOOK and 900 or 571)
     end
 end
 
@@ -240,6 +269,10 @@ function XP.Update()
     frame.spark:SetPoint("CENTER", frame.line, "LEFT", width * state.current / maximum, 0)
     frame.spark:SetShown(state.current > 0)
     frame.text:SetText(XP.Summary(state))
+    if frame.label then
+        local length = number(frame.text:GetStringWidth()) or 0
+        frame.label:SetWidth(math.min(width, math.max(112, math.ceil(length)+20)))
+    end
     frame:Show()
     muteBlizzard(true)
 end

@@ -6,7 +6,7 @@ NRF.modules = {
     {key="characters", name=L["Charaktere"], loader="LoadCharacters", command="NRFCHARS"},
     {key="transmog", name=L["Dungeon-Transmog"], loader="LoadTransmog", command="NRFTRANSMOG"},
     {key="meters", name=L["Schaden und Heilung"], loader="LoadMeters", command="NRFMETERS"},
-    {key="bars", name=L["Aktionsleisten"], loader="LoadBars", command="NRFBARS", argument="status"},
+    {key="bars", name=L["Aktionsleisten"], loader="LoadBars", command="NRFBARS", defaultEnabled=false},
     {key="mail", name=L["Berufspost"], loader="LoadMail", command="NRFMAIL"},
     {key="consumables", name=L["Verbrauchsgüter"], loader="LoadConsumables",
         command="NRFCONSUMABLES", defaultEnabled=false},
@@ -30,18 +30,20 @@ end
 function NRF.OpenModule(module)
     if module.key ~= "bars" and NRF.panel then NRF.panel:Hide() end
     if not NRF.loaded[module.key] then NRF.Message(L["Modul aktivieren und die Oberfläche neu laden."]); return end
-    if module.key == "bars" then
-        if NRF.Bars and NRF.Bars.SetAutomatic then
-            NRF.Bars.SetAutomatic(not NRF.db.bars.automatic)
-        end
-    else
-        local handler = SlashCmdList[module.command]
-        if handler then
-            handler(module.argument or "")
-        end
-    end
+    local handler = SlashCmdList[module.command]
+    if handler then handler(module.argument or "") end
 end
 function NRF.SetConsumablesLockIcon(button, editing)
+    local look = NRF.Style.look
+    if look then
+        -- The drawn lock of the Forever look: open and gold while the bars are being moved.
+        button.lookLock = button.lookLock or look.Shape(button, "Lock", 18, look.linen)
+        button.lookLock:SetPoint("CENTER")
+        button.lookLock:SetTexture(look.MEDIA .. (editing and "LookUnlock.tga" or "LookLock.tga"))
+        button.lookTint = editing and look.gold or look.linen
+        button.lookLock:SetVertexColor(unpack(button.lookTint))
+        return
+    end
     local state = editing and "Unlocked" or "Locked"
     button:SetNormalTexture("Interface\\Buttons\\LockButton-" .. state .. "-Up")
     button:SetPushedTexture("Interface\\Buttons\\LockButton-" .. state .. "-Down")
@@ -53,20 +55,27 @@ end
 function NRF.CreateConsumablesLock(parent, editing, onClick)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(24, 24)
-    button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    if not NRF.Style.look then button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD") end
     NRF.SetConsumablesLockIcon(button, editing)
     button:SetScript("OnClick", onClick)
     button:SetScript("OnEnter", function(self)
+        if self.lookLock then self.lookLock:SetVertexColor(unpack(NRF.Style.look.gold)) end
         local tooltip = NRF.Style.Tooltip(self, "ANCHOR_RIGHT")
         tooltip:SetText(L["Verbrauchsgüter · Bearbeitungsmodus"])
         NRF.Style.ShowTooltip()
     end)
-    button:SetScript("OnLeave", NRF.Style.HideTooltip)
+    button:SetScript("OnLeave", function(self)
+        if self.lookLock then self.lookLock:SetVertexColor(unpack(self.lookTint)) end
+        NRF.Style.HideTooltip(self)
+    end)
     return button
 end
 
 function NRF.Toggle(tab)
-    if not NRF.panel then
+    if not NRF.panel and NRF.Style.look then
+        NRF.panel = NRF.BuildLookPanel()
+        UISpecialFrames[#UISpecialFrames+1] = "ForeverbuddyPanel"
+    elseif not NRF.panel then
         local style = Project.NativeMenu(NRF.Style)
         local panel = CreateFrame("Frame", "ForeverbuddyPanel", UIParent, "BackdropTemplate")
         NRF.panel = panel
@@ -83,14 +92,13 @@ function NRF.Toggle(tab)
         local title = style.Text(panel,"title")
         title:SetPoint("TOPLEFT",90,-25); title:SetText("NoRushFlow")
         -- Blizzard's title bar covers the top of the window; keep the logo below it.
-        Project.SetMenuLogo(panel, 64, -45)
+        Project.SetMenuLogo(panel, 48, -45)
         local sub = style.Text(panel,"small",style.Color.muted)
         sub:SetPoint("TOPLEFT",90,-49); sub:SetText(L["Dein Begleiter in Forever"])
         local close = style.Close(CreateFrame("Button",nil,panel,"UIPanelCloseButton"))
         close:ClearAllPoints()
         close:SetPoint("TOPRIGHT",panel,"TOPRIGHT",-4,1)
-        NRF.BuildMenuTabs(panel, style,
-            L["Häkchen: Modul beim Start laden. Änderungen mit /reload anwenden. Aktionsleisten-Vorlagen gelten je Klasse und Rolle."])
+        NRF.BuildMenuTabs(panel, style)
         local reload = style.Button(CreateFrame("Button",nil,panel,"UIPanelButtonTemplate"))
         reload:SetSize(170,24); reload:SetPoint("BOTTOMRIGHT",-16,12)
         -- Second entry point next to the spellbook tab: opens the spellbook with the rotation editor.
@@ -142,7 +150,7 @@ function NRF.CreateMinimap()
         if mouse=="RightButton" then
             NRF.OpenModule(NRF.modules[1])
         elseif mouse=="MiddleButton" then
-            NRF.Meters.Toggle()
+            if NRF.loaded.meters then NRF.Meters.Toggle() else NRF.OpenModule({key="meters"}) end -- switched off: only the hint
         elseif mouse=="LeftButton" then
             NRF.Toggle()
         end

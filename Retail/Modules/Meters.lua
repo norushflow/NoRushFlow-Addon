@@ -65,8 +65,14 @@ function M.Paint(window,session)
             local class=source.classFilename
             local color
             if public(class) and type(class)=="string" and RAID_CLASS_COLORS then color=RAID_CLASS_COLORS[class] end
-            if color then row:SetStatusBarColor(color.r,color.g,color.b,.38)
-            else row:SetStatusBarColor(Color.bronze[1],Color.bronze[2],Color.bronze[3],.38) end
+            -- A white class fill must also leave the small rate readable.
+            if color then
+                row:SetStatusBarColor(color.r,color.g,color.b,.22)
+                row.classMark:SetColorTexture(color.r,color.g,color.b,1)
+            else
+                row:SetStatusBarColor(Color.bronze[1],Color.bronze[2],Color.bronze[3],.38)
+                row.classMark:SetColorTexture(unpack(Color.border))
+            end
             row:Show()
         else row:Hide() end
     end
@@ -132,6 +138,8 @@ function M.Create()
             row:SetStatusBarTexture(Style.WHITE)
             local background=row:CreateTexture(nil,"BACKGROUND")
             background:SetAllPoints(row);background:SetColorTexture(unpack(Color.inset))
+            row.classMark=row:CreateTexture(nil,"OVERLAY")
+            row.classMark:SetPoint("TOPLEFT");row.classMark:SetPoint("BOTTOMLEFT");row.classMark:SetWidth(2)
             local line=Style.Divider(row)
             line:SetPoint("BOTTOMLEFT");line:SetPoint("BOTTOMRIGHT")
             row.rank=Style.Text(row,"hud",Color.gold);row.rank:SetPoint("LEFT",3,0);row.rank:SetWidth(20)
@@ -154,12 +162,13 @@ function M.SyncVisibility(silent)
     local enable=active and native==false and available()
     -- Nur im Kampf: außerhalb nur kurz nach dem Kampf oder nach dem Umschalten zeigen.
     local wanted=not M.db.combatOnly or M.fighting or M.peek
+    -- Built and placed while hidden: in the first fight nothing is moved any more (Astra review R4).
+    if enable then M.Create() end
     if enable and not wanted then
         M.generation=M.generation+1;M.queued=nil
         for _,w in ipairs(M.windows) do w:Hide() end
         if Project.RefreshBagAnchor then Project.RefreshBagAnchor() end
     elseif enable then
-        M.Create()
         M.windows[1].kind=Enum.DamageMeterType.DamageDone
         M.windows[2].kind=Enum.DamageMeterType.HealingDone
         M.PaintCombatButtons()

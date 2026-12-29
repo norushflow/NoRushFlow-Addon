@@ -10,9 +10,10 @@ local legacyName = "AzerothBuddyUI"
 local function ours(name)
     return name == layoutName or name == legacyName
 end
-local layoutString = [=[2 52 0 0 0 4 4 UIParent 0.0 -243.7 -1 ##$$%*&''%)$+#,$ 0 1 0 0 6 MainActionBar 0.0 -4.0 -1 ##$$%*&''%(#,$ 0 2 0 4 4 UIParent 0.0 -200.0 -1 ##$$%*&''%(#,$ 0 3 0 7 7 UIParent 1195.0 2.0 -1 ##$$%/&%'%(#,$ 0 4 1 5 5 UIParent -5.0 -77.0 -1 #$$$%/&('%(#,$ 0 5 1 1 4 UIParent 0.0 0.0 -1 ##$$%/&('%(#,$ 0 6 1 1 4 UIParent 0.0 -50.0 -1 ##$$%/&('%(#,$ 0 7 1 1 4 UIParent 0.0 -100.0 -1 ##$$%/&('%(#,$ 0 10 0 4 4 UIParent 0.0 -160.0 -1 ##$$&('% 0 11 0 8 6 MultiBarRight -4.0 0.0 -1 ##$$&('%,# 0 12 0 5 3 MinimapCluster -4.0 -44.5 -1 #$$$&('% 1 -1 1 4 4 UIParent 0.0 0.0 -1 ##$#%# 2 -1 1 2 2 UIParent 0.0 0.0 -1 ##$#%(&( 3 0 1 8 7 UIParent -300.0 250.0 -1 $#3# 3 1 1 6 7 UIParent 300.0 250.0 -1 %#3# 3 2 1 6 7 UIParent 520.0 265.0 -1 %#&#3# 3 3 0 0 0 UIParent 1851.0 -940.0 -1 '$(#)#-=.+/#1$3#5#6(7-7$8(9( 3 4 0 0 0 UIParent 1943.0 -928.5 -1 ,%-=.+/#0#1#2(3#5#6(7-7$8(9( 3 5 0 2 2 UIParent -270.0 -293.0 -1 &#*$3# 3 6 1 5 5 UIParent 0.0 0.0 -1 -=.+/#4$5#6(7-7$8(9( 3 7 1 4 4 UIParent 0.0 0.0 -1 3# 4 -1 0 4 4 UIParent 0.0 398.3 -1 # 5 -1 0 4 4 UIParent 473.0 -500.0 -1 # 6 0 1 2 2 UIParent -255.0 -10.0 -1 ##$#%#&.(()( 6 1 0 4 4 UIParent -297.5 -87.5 -1 ##$#%#'+(()(-$ 6 2 1 1 1 UIParent 0.0 -25.0 -1 ##$#%$&.(()(+#,-,$ 7 -1 0 4 4 UIParent 0.0 485.8 -1 # 8 -1 1 6 6 UIParent 35.0 50.0 -1 #'$A%$&i 9 -1 0 5 3 MinimapCluster -4.0 -98.8 -1 # 10 -1 1 0 0 UIParent 16.0 -116.0 -1 # 11 -1 0 5 5 UIParent -2.0 -275.0 -1 # 12 -1 0 3 3 UIParent 32.0 145.6 -1 #K$#%% 13 -1 0 0 0 UIParent 2.0 -0.0 -1 ##$#%/&- 14 -1 0 5 5 UIParent -1.5 -580.8 -1 ##$#%# 15 0 0 5 5 UIParent -39.0 179.7 -1 &- 15 1 0 0 6 Minimap 0.0 -23.0 -1 &- 16 -1 0 2 8 SecondaryStatusTrackingBarContainer 0.0 -4.0 -1 #( 17 -1 1 1 1 UIParent 0.0 -100.0 -1 ## 18 -1 0 2 8 SecondaryStatusTrackingBarContainer 0.0 -4.0 -1 #- 19 -1 1 7 7 UIParent 0.0 0.0 -1 ## 20 0 1 7 7 UIParent 0.0 310.0 -1 ##$/%$&('%(-($)#+$,$-$ 20 1 1 7 7 UIParent 0.0 240.0 -1 ##$*%$&('%(-($)#+$,$-$ 20 2 1 7 7 UIParent 0.0 370.0 -1 ##$$%$&('((-($)#+$,$-$ 20 3 1 7 7 UIParent 420.0 430.0 -1 #$$$%#&('((-($)#*#+$,$-$.-.$ 21 -1 1 7 7 UIParent -410.0 380.0 -1 #$%$&$'((()#*-*$+#,&-$.#/(0#1# 22 0 1 8 7 UIParent -457.0 336.0 -1 #$$$%#&('((#)U*$+%,$-#.#/U0% 22 1 1 1 1 UIParent 0.0 -40.0 -1 &('()U*#+% 22 2 1 1 1 UIParent 0.0 -90.0 -1 &('()U*#+% 22 3 1 1 1 UIParent 0.0 -130.0 -1 &('()U*#+% 23 -1 0 5 5 UIParent -2.0 -480.8 -1 ##$#%$&7&%'7(%)U+$,$-$.(/U 24 -1 1 1 1 UIParent 0.0 -182.0 -1 # 26 -1 1 4 4 UIParent 0.0 0.0 -1 #(]=]
+-- Keypad order as in Forever: bar 2 above the main bar, bar 3 with F and G below it (zentrale #29).
+local layoutString = [=[2 52 0 0 0 4 4 UIParent 0.0 -243.7 -1 ##$$%*&''%)$+#,$ 0 1 0 6 0 MainActionBar 0.0 4.0 -1 ##$$%*&''%(#,$ 0 2 0 0 6 MainActionBar 0.0 -4.0 -1 ##$$%*&''%(#,$ 0 3 0 7 7 UIParent 1195.0 2.0 -1 ##$$%/&%'%(#,$ 0 4 1 5 5 UIParent -5.0 -77.0 -1 #$$$%/&('%(#,$ 0 5 1 1 4 UIParent 0.0 0.0 -1 ##$$%/&('%(#,$ 0 6 1 1 4 UIParent 0.0 -50.0 -1 ##$$%/&('%(#,$ 0 7 1 1 4 UIParent 0.0 -100.0 -1 ##$$%/&('%(#,$ 0 10 0 4 4 UIParent 0.0 -160.0 -1 ##$$&('% 0 11 0 8 6 MultiBarRight -4.0 0.0 -1 ##$$&('%,# 0 12 0 5 3 MinimapCluster -4.0 -44.5 -1 #$$$&('% 1 -1 1 4 4 UIParent 0.0 0.0 -1 ##$#%# 2 -1 1 2 2 UIParent 0.0 0.0 -1 ##$#%(&( 3 0 1 8 7 UIParent -300.0 250.0 -1 $#3# 3 1 1 6 7 UIParent 300.0 250.0 -1 %#3# 3 2 1 6 7 UIParent 520.0 265.0 -1 %#&#3# 3 3 0 0 0 UIParent 1851.0 -940.0 -1 '$(#)#-=.+/#1$3#5#6(7-7$8(9( 3 4 0 0 0 UIParent 1943.0 -928.5 -1 ,%-=.+/#0#1#2(3#5#6(7-7$8(9( 3 5 0 2 2 UIParent -270.0 -293.0 -1 &#*$3# 3 6 1 5 5 UIParent 0.0 0.0 -1 -=.+/#4$5#6(7-7$8(9( 3 7 1 4 4 UIParent 0.0 0.0 -1 3# 4 -1 0 4 4 UIParent 0.0 398.3 -1 # 5 -1 0 4 4 UIParent 473.0 -500.0 -1 # 6 0 1 2 2 UIParent -255.0 -10.0 -1 ##$#%#&.(()( 6 1 0 4 4 UIParent -297.5 -87.5 -1 ##$#%#'+(()(-$ 6 2 1 1 1 UIParent 0.0 -25.0 -1 ##$#%$&.(()(+#,-,$ 7 -1 0 4 4 UIParent 0.0 485.8 -1 # 8 -1 1 6 6 UIParent 35.0 50.0 -1 #'$A%$&i 9 -1 0 5 3 MinimapCluster -4.0 -98.8 -1 # 10 -1 1 0 0 UIParent 16.0 -116.0 -1 # 11 -1 0 5 5 UIParent -2.0 -275.0 -1 # 12 -1 0 3 3 UIParent 32.0 145.6 -1 #K$#%% 13 -1 0 0 0 UIParent 2.0 -0.0 -1 ##$#%/&- 14 -1 0 5 5 UIParent -1.5 -580.8 -1 ##$#%# 15 0 0 5 5 UIParent -39.0 179.7 -1 &- 15 1 0 0 6 Minimap 0.0 -23.0 -1 &- 16 -1 0 2 8 SecondaryStatusTrackingBarContainer 0.0 -4.0 -1 #( 17 -1 1 1 1 UIParent 0.0 -100.0 -1 ## 18 -1 0 2 8 SecondaryStatusTrackingBarContainer 0.0 -4.0 -1 #- 19 -1 1 7 7 UIParent 0.0 0.0 -1 ## 20 0 1 7 7 UIParent 0.0 310.0 -1 ##$/%$&('%(-($)#+$,$-$ 20 1 1 7 7 UIParent 0.0 240.0 -1 ##$*%$&('%(-($)#+$,$-$ 20 2 1 7 7 UIParent 0.0 370.0 -1 ##$$%$&('((-($)#+$,$-$ 20 3 1 7 7 UIParent 420.0 430.0 -1 #$$$%#&('((-($)#*#+$,$-$.-.$ 21 -1 1 7 7 UIParent -410.0 380.0 -1 #$%$&$'((()#*-*$+#,&-$.#/(0#1# 22 0 1 8 7 UIParent -457.0 336.0 -1 #$$$%#&('((#)U*$+%,$-#.#/U0% 22 1 1 1 1 UIParent 0.0 -40.0 -1 &('()U*#+% 22 2 1 1 1 UIParent 0.0 -90.0 -1 &('()U*#+% 22 3 1 1 1 UIParent 0.0 -130.0 -1 &('()U*#+% 23 -1 0 5 5 UIParent -2.0 -480.8 -1 ##$#%$&7&%'7(%)U+$,$-$.(/U 24 -1 1 1 1 UIParent 0.0 -182.0 -1 # 26 -1 1 4 4 UIParent 0.0 0.0 -1 #(]=]
 -- Supported 16:9 screens use the supplied common Blizzard Edit Mode export.
-local layoutString16x9 = [=[2 52 0 0 0 4 4 UIParent 0.0 -243.7 -1 ##$$%*&''%)$+#,$ 0 1 0 0 6 MainActionBar 0.0 -4.0 -1 ##$$%*&''%(#,$ 0 2 0 4 4 UIParent 0.0 -200.0 -1 ##$$%*&''%(#,$ 0 3 0 7 7 UIParent 1195.0 2.0 -1 ##$$%/&%'%(#,$ 0 4 1 5 5 UIParent -5.0 -77.0 -1 #$$$%/&('%(#,$ 0 5 1 1 4 UIParent 0.0 0.0 -1 ##$$%/&('%(#,$ 0 6 1 1 4 UIParent 0.0 -50.0 -1 ##$$%/&('%(#,$ 0 7 1 1 4 UIParent 0.0 -100.0 -1 ##$$%/&('%(#,$ 0 10 0 4 4 UIParent 0.0 -158.8 -1 ##$$&('% 0 11 0 8 6 MultiBarRight -4.0 0.0 -1 ##$$&('%,# 0 12 0 5 3 MinimapCluster -4.0 -44.5 -1 #$$$&('% 1 -1 1 4 4 UIParent 0.0 0.0 -1 ##$#%# 2 -1 1 2 2 UIParent 0.0 0.0 -1 ##$#%(&( 3 0 1 8 7 UIParent -300.0 250.0 -1 $#3# 3 1 1 6 7 UIParent 300.0 250.0 -1 %#3# 3 2 1 6 7 UIParent 520.0 265.0 -1 %#&#3# 3 3 0 0 0 UIParent 1851.0 -940.0 -1 '$(#)#-=.+/#1$3#5#6(7-7$8(9( 3 4 0 0 0 UIParent 1349.3 -928.5 -1 ,%-=.+/#0#1#2(3#5#6(7-7$8(9( 3 5 0 2 2 UIParent -270.0 -293.0 -1 &#*$3# 3 6 1 5 5 UIParent 0.0 0.0 -1 -=.+/#4$5#6(7-7$8(9( 3 7 1 4 4 UIParent 0.0 0.0 -1 3# 4 -1 0 4 4 UIParent 0.0 398.3 -1 # 5 -1 0 4 4 UIParent 473.0 -500.0 -1 # 6 0 1 2 2 UIParent -255.0 -10.0 -1 ##$#%#&.(()( 6 1 0 4 4 UIParent -297.5 -87.5 -1 ##$#%#'+(()(-$ 6 2 1 1 1 UIParent 0.0 -25.0 -1 ##$#%$&.(()(+#,-,$ 7 -1 0 4 4 UIParent 0.0 485.8 -1 # 8 -1 1 6 6 UIParent 35.0 50.0 -1 #'$A%$&i 9 -1 0 5 3 MinimapCluster -4.0 -98.8 -1 # 10 -1 1 0 0 UIParent 16.0 -116.0 -1 # 11 -1 0 5 5 UIParent -2.0 -275.0 -1 # 12 -1 0 3 3 UIParent 32.0 145.6 -1 #K$#%% 13 -1 0 0 0 UIParent 2.0 -0.0 -1 ##$#%/&- 14 -1 0 5 5 UIParent -1.5 -580.8 -1 ##$#%# 15 0 0 5 5 UIParent -39.0 179.7 -1 &- 15 1 0 0 6 Minimap 0.0 -23.0 -1 &- 16 -1 0 2 8 SecondaryStatusTrackingBarContainer 0.0 -4.0 -1 #( 17 -1 1 1 1 UIParent 0.0 -100.0 -1 ## 18 -1 0 2 8 SecondaryStatusTrackingBarContainer 0.0 -4.0 -1 #- 19 -1 1 7 7 UIParent 0.0 0.0 -1 ## 20 0 1 7 7 UIParent 0.0 310.0 -1 ##$/%$&('%(-($)#+$,$-$ 20 1 1 7 7 UIParent 0.0 240.0 -1 ##$*%$&('%(-($)#+$,$-$ 20 2 1 7 7 UIParent 0.0 370.0 -1 ##$$%$&('((-($)#+$,$-$ 20 3 1 7 7 UIParent 420.0 430.0 -1 #$$$%#&('((-($)#*#+$,$-$.-.$ 21 -1 1 7 7 UIParent -410.0 380.0 -1 #$%$&$'((()#*-*$+#,&-$.#/(0#1# 22 0 1 8 7 UIParent -457.0 336.0 -1 #$$$%#&('((#)U*$+%,$-#.#/U0% 22 1 1 1 1 UIParent 0.0 -40.0 -1 &('()U*#+% 22 2 1 1 1 UIParent 0.0 -90.0 -1 &('()U*#+% 22 3 1 1 1 UIParent 0.0 -130.0 -1 &('()U*#+% 23 -1 0 5 5 UIParent -2.0 -480.8 -1 ##$#%$&7&%'7(%)U+$,$-$.(/U 24 -1 1 1 1 UIParent 0.0 -182.0 -1 # 26 -1 1 4 4 UIParent 0.0 0.0 -1 #(]=]
+local layoutString16x9 = [=[2 52 0 0 0 4 4 UIParent 0.0 -243.7 -1 ##$$%*&''%)$+#,$ 0 1 0 6 0 MainActionBar 0.0 4.0 -1 ##$$%*&''%(#,$ 0 2 0 0 6 MainActionBar 0.0 -4.0 -1 ##$$%*&''%(#,$ 0 3 0 7 7 UIParent 1195.0 2.0 -1 ##$$%/&%'%(#,$ 0 4 1 5 5 UIParent -5.0 -77.0 -1 #$$$%/&('%(#,$ 0 5 1 1 4 UIParent 0.0 0.0 -1 ##$$%/&('%(#,$ 0 6 1 1 4 UIParent 0.0 -50.0 -1 ##$$%/&('%(#,$ 0 7 1 1 4 UIParent 0.0 -100.0 -1 ##$$%/&('%(#,$ 0 10 0 4 4 UIParent 0.0 -158.8 -1 ##$$&('% 0 11 0 8 6 MultiBarRight -4.0 0.0 -1 ##$$&('%,# 0 12 0 5 3 MinimapCluster -4.0 -44.5 -1 #$$$&('% 1 -1 1 4 4 UIParent 0.0 0.0 -1 ##$#%# 2 -1 1 2 2 UIParent 0.0 0.0 -1 ##$#%(&( 3 0 1 8 7 UIParent -300.0 250.0 -1 $#3# 3 1 1 6 7 UIParent 300.0 250.0 -1 %#3# 3 2 1 6 7 UIParent 520.0 265.0 -1 %#&#3# 3 3 0 0 0 UIParent 1851.0 -940.0 -1 '$(#)#-=.+/#1$3#5#6(7-7$8(9( 3 4 0 0 0 UIParent 1349.3 -928.5 -1 ,%-=.+/#0#1#2(3#5#6(7-7$8(9( 3 5 0 2 2 UIParent -270.0 -293.0 -1 &#*$3# 3 6 1 5 5 UIParent 0.0 0.0 -1 -=.+/#4$5#6(7-7$8(9( 3 7 1 4 4 UIParent 0.0 0.0 -1 3# 4 -1 0 4 4 UIParent 0.0 398.3 -1 # 5 -1 0 4 4 UIParent 473.0 -500.0 -1 # 6 0 1 2 2 UIParent -255.0 -10.0 -1 ##$#%#&.(()( 6 1 0 4 4 UIParent -297.5 -87.5 -1 ##$#%#'+(()(-$ 6 2 1 1 1 UIParent 0.0 -25.0 -1 ##$#%$&.(()(+#,-,$ 7 -1 0 4 4 UIParent 0.0 485.8 -1 # 8 -1 1 6 6 UIParent 35.0 50.0 -1 #'$A%$&i 9 -1 0 5 3 MinimapCluster -4.0 -98.8 -1 # 10 -1 1 0 0 UIParent 16.0 -116.0 -1 # 11 -1 0 5 5 UIParent -2.0 -275.0 -1 # 12 -1 0 3 3 UIParent 32.0 145.6 -1 #K$#%% 13 -1 0 0 0 UIParent 2.0 -0.0 -1 ##$#%/&- 14 -1 0 5 5 UIParent -1.5 -580.8 -1 ##$#%# 15 0 0 5 5 UIParent -39.0 179.7 -1 &- 15 1 0 0 6 Minimap 0.0 -23.0 -1 &- 16 -1 0 2 8 SecondaryStatusTrackingBarContainer 0.0 -4.0 -1 #( 17 -1 1 1 1 UIParent 0.0 -100.0 -1 ## 18 -1 0 2 8 SecondaryStatusTrackingBarContainer 0.0 -4.0 -1 #- 19 -1 1 7 7 UIParent 0.0 0.0 -1 ## 20 0 1 7 7 UIParent 0.0 310.0 -1 ##$/%$&('%(-($)#+$,$-$ 20 1 1 7 7 UIParent 0.0 240.0 -1 ##$*%$&('%(-($)#+$,$-$ 20 2 1 7 7 UIParent 0.0 370.0 -1 ##$$%$&('((-($)#+$,$-$ 20 3 1 7 7 UIParent 420.0 430.0 -1 #$$$%#&('((-($)#*#+$,$-$.-.$ 21 -1 1 7 7 UIParent -410.0 380.0 -1 #$%$&$'((()#*-*$+#,&-$.#/(0#1# 22 0 1 8 7 UIParent -457.0 336.0 -1 #$$$%#&('((#)U*$+%,$-#.#/U0% 22 1 1 1 1 UIParent 0.0 -40.0 -1 &('()U*#+% 22 2 1 1 1 UIParent 0.0 -90.0 -1 &('()U*#+% 22 3 1 1 1 UIParent 0.0 -130.0 -1 &('()U*#+% 23 -1 0 5 5 UIParent -2.0 -480.8 -1 ##$#%$&7&%'7(%)U+$,$-$.(/U 24 -1 1 1 1 UIParent 0.0 -182.0 -1 # 26 -1 1 4 4 UIParent 0.0 0.0 -1 #(]=]
 
 -- "ultrawide", "16x9" or nil (unknown screen).
 function UI.GetEditLayoutKind()
@@ -61,6 +62,7 @@ end
 -- A layout that belongs to NoRushFlow: the setup layout or the Aurora Kompakt layout.
 local function known(name)
     local model = NRF.KompaktModel
+    if NRF.LookLayout and name == NRF.LookLayout.OLD_NAME then return true end
     return ours(name) or (model ~= nil and (name == model.LAYOUT_NAME or model.IsLegacyLayout(name)))
 end
 
@@ -78,8 +80,18 @@ end
 -- of that name has them and is not the compact one), else a legacy "Aurora Kompakt" layout that is fine.
 local function compactSlot(layouts)
     local model = NRF.KompaktModel
+    -- With the Forever look its own arrangement comes first (zentrale #52), otherwise the earlier layout.
+    if UI.LookStyle and NRF.LookLayout then
+        for slot, layout in ipairs(layouts) do
+            if NRF.LookLayout.Is(layout) and layout.layoutName == NRF.LookLayout.NAME then return slot end
+        end
+        for slot, layout in ipairs(layouts) do
+            if NRF.LookLayout.Is(layout) then return slot end
+        end
+    end
     local function usable(layout)
-        return not (model.StaleDefaults and #model.StaleDefaults(layout.systems) > 0)
+        -- "Design: bisher" keeps the map at the bottom, the arrangement of the look does not fit there.
+        return not (not UI.LookStyle and NRF.LookLayout and NRF.LookLayout.Is(layout)) and not (model.StaleDefaults and #model.StaleDefaults(layout.systems) > 0)
     end
     local legacy
     for slot, layout in ipairs(layouts) do
@@ -140,12 +152,21 @@ function UI.SelectEditLayout(name)
     return ok and result == true
 end
 
--- Explicit setup confirmation only; never change the selected layout during login.
-function UI.EnableEditLayout(spec)
-    if InCombatLockdown() or UI.editLayoutFinalizing then return false end
+-- Compare the actual Edit Mode records, including the native chat data retained below.
+local function sameLayout(a, b)
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    for key, value in pairs(a) do if not sameLayout(value, b[key]) then return false end end
+    for key in pairs(b) do if a[key] == nil then return false end end
+    return true
+end
+
+-- Explicit setup passes true. A direct command gets its exact target back for confirmation.
+function UI.EnableEditLayout(spec, approval)
+    if InCombatLockdown() or UI.editLayoutFinalizing or UI.editLayoutPending then return false end
     spec = spec or defaultSpec()
     local action = L["bereits vorhanden"]
-    local ok, failure = pcall(function()
+    local ok, result = pcall(function()
         local api = C_EditMode
         assert(api and type(api.GetLayouts) == "function" and type(api.SetActiveLayout) == "function")
         if C_AddOns and C_AddOns.LoadAddOn then C_AddOns.LoadAddOn("Blizzard_EditMode") end
@@ -173,6 +194,10 @@ function UI.EnableEditLayout(spec)
             current = manager.layoutInfo.layouts[saved.activeLayout]
         end
         assert(current and type(current.systems) == "table", L["Layoutdaten nicht verfügbar"])
+        if spec.build then
+            replacement.systems = spec.build(current, replacement.systems, manager)
+            assert(replacement.systems, L["Layoutdaten nicht verfügbar"])
+        end
         for slot = #replacement.systems, 1, -1 do
             if replacement.systems[slot].system == chatSystem then
                 table.remove(replacement.systems, slot)
@@ -189,21 +214,42 @@ function UI.EnableEditLayout(spec)
         assert(type(api.SaveLayouts) == "function", L["Layouts können nicht gespeichert werden"])
         local layoutType = Enum.EditModeLayoutType
         local index, accountCount, insertAt = nil, 0, #saved.layouts + 1
+        local chosen = spec.slot and spec.slot(saved.layouts, saved.activeLayout - presetCount)
         for slot, existing in ipairs(saved.layouts) do
-            if spec.match(existing.layoutName) then index = slot end
+            if spec.slot then index = chosen
+            elseif spec.match(existing.layoutName) then
+                assert(not index or approval == true, L["Layoutdaten nicht verfügbar"])
+                index = slot
+            end
             if existing.layoutType == layoutType.Account then accountCount = accountCount + 1 end
             if existing.layoutType == layoutType.Character then insertAt = math.min(insertAt, slot) end
         end
         replacement.layoutName = spec.name
+        if approval and approval ~= true then
+            -- Read again on click. Never use a stale approval to import or replace another record.
+            assert(approval.slot == index and approval.active == saved.activeLayout and approval.template == template
+                and sameLayout(approval.layout, saved.layouts[index]), L["Layoutdaten nicht verfügbar"])
+        end
+        if index then
+            local existing = saved.layouts[index]
+            assert(existing.layoutType ~= layoutType.Preset, L["Blizzard-Vorlagen bleiben unverändert"])
+            replacement.layoutType = existing.layoutType or layoutType.Account
+            if approval ~= true and sameLayout(existing, replacement) then
+                if saved.activeLayout == presetCount + index then
+                    UI.Message(spec.name .. " · " .. action)
+                else
+                    UI.editLayoutPending = {action=action, spec=spec}
+                end
+                return
+            end
+            if not approval then return {slot=index, active=saved.activeLayout, template=template, layout=existing} end
+        end
         if spec.remember then
             -- Name of the layout that was active before, so switching the preset off can go back to it.
             local before = nameOfActive(saved, manager)
             if before and not spec.match(before) then spec.remember(before) end
         end
         if index then
-            local kind = saved.layouts[index].layoutType
-            assert(kind ~= layoutType.Preset, L["Blizzard-Vorlagen bleiben unverändert"])
-            replacement.layoutType = kind or layoutType.Account
             saved.layouts[index] = replacement
             action = L["überschrieben"]
         else
@@ -218,22 +264,27 @@ function UI.EnableEditLayout(spec)
         local savedOK, result = xpcall(function() return api.SaveLayouts(saved) end, reportLayoutError)
         if not savedOK then error(result, 0) end
         assert(result ~= false, L["Layout import failed"])
-        UI.editLayoutPending = {action=action, spec=spec}
+        UI.editLayoutPending = {action=action, spec=spec, layoutType=replacement.layoutType}
     end)
     if not ok then
-        UI.Message(L["Layout konnte nicht aktiviert werden: "] .. tostring(failure))
+        UI.Message(L["Layout konnte nicht aktiviert werden: "] .. tostring(result))
+        return false, nil, tostring(result)
+    elseif result then
+        return false, result -- target to confirm, no save or selection yet
     end
     return ok
 end
 
 -- Resolve the saved layout from the client, even if the closed manager still has its old list.
-function UI.CompleteEditLayoutSetup(onReady)
+-- `onFailed(reason)` is called where `onReady` is not.
+function UI.CompleteEditLayoutSetup(onReady, onFailed, retries)
+    onFailed = onFailed or function() end
     local pending = UI.editLayoutPending
-    if not pending or UI.editLayoutFinalizing then return end
+    if not pending or UI.editLayoutFinalizing then return onFailed() end
     UI.editLayoutFinalizing = true
     local attempts, requested = 0, nil
     local function finish()
-        if UI.editLayoutPending ~= pending then UI.editLayoutFinalizing = nil; return end
+        if UI.editLayoutPending ~= pending then UI.editLayoutFinalizing = nil; return onFailed() end
         local ok, selected = pcall(function()
             assert(not InCombatLockdown(), L["Bitte nach dem Kampf erneut versuchen"])
             local manager = EditModeManagerFrame
@@ -242,7 +293,7 @@ function UI.CompleteEditLayoutSetup(onReady)
             local presetCount = Enum.EditModePresetLayoutsMeta.NumValues
             local match = pending.spec and pending.spec.match or ours
             for slot, layout in ipairs(info.layouts) do
-                if match(layout.layoutName) then
+                if match(layout.layoutName) and (not pending.layoutType or not layout.layoutType or layout.layoutType == pending.layoutType) then
                     local index = presetCount + slot
                     if info.activeLayout == index then
                         pending.action = pending.action .. L[requested and ", ausgewählt" or ", bereits aktiv"]
@@ -268,8 +319,9 @@ function UI.CompleteEditLayoutSetup(onReady)
         UI.editLayoutFinalizing = nil
         UI.editLayoutPending = nil
         if not ok or not selected then
-            UI.Message(L["Layoutauswahl nicht bestätigt. Bitte Einrichtung erneut starten."])
-            return
+            local reason = L["Layoutauswahl nicht bestätigt. Bitte Einrichtung erneut starten."]
+            if not (retries and InCombatLockdown()) then UI.Message(reason) end -- after a fight the setup tries again by itself, nobody else does
+            return onFailed(reason)
         end
         uiDB.editLayoutResult = pending.action
         onReady()
@@ -277,7 +329,7 @@ function UI.CompleteEditLayoutSetup(onReady)
     C_Timer.After(0, finish)
 end
 
--- One-shot confirmation for the explicit command, surviving its ReloadUI.
+-- After the reload of the setup, once: only a layout that is not the active one now is worth a line.
 function UI.ReportEditLayoutResult()
     local result = uiDB and uiDB.editLayoutResult
     if not result then return end
@@ -293,16 +345,13 @@ function UI.ReportEditLayoutResult()
         end
         return layout and layout.layoutName
     end)
-    if ok and known(activeName) then
-        UI.Message(L["Layout-Import: "] .. result .. L[". Nach Reload aktiv: "] .. activeName .. ".")
-    else
+    if not (ok and known(activeName)) then
         UI.Message(L["Layout-Import: "] .. result .. L[". Nach Reload nicht bestätigt; aktives Layout: "] .. (ok and tostring(activeName) or L["nicht lesbar"]) .. ".")
     end
 end
 
 -- Read-only diagnosis without a reload, including when the addon is disabled.
 function UI.PrintEditLayoutStatus()
-    UI.Message(L["Layoutstatus: Import-Erweiterung geladen (Diagnose 2)."])
     local ok, failure = pcall(function()
         assert(C_EditMode and type(C_EditMode.GetLayouts) == "function", L["Layout-API fehlt"])
         local info = EditModeManagerFrame and EditModeManagerFrame.layoutInfo or C_EditMode.GetLayouts()
@@ -371,6 +420,71 @@ function UI.KompaktLayoutOffered()
     return ok and index ~= nil and not active
 end
 
+-- Name of the layout the question offers.
+function UI.RestoredLayoutName()
+    local ok, index = pcall(layoutState)
+    local layout = ok and index and C_EditMode.GetLayouts().layouts[index - Enum.EditModePresetLayoutsMeta.NumValues]
+    return layout and layout.layoutName or layoutName
+end
+
+-- Blizzard applies a selected layout itself (EDIT_MODE_LAYOUTS_UPDATED), our own places follow (UI.ReapplySoon). A reload is only
+-- needed when the selection left values of ours in Blizzard's frames: in combat the client would refuse its own work on the
+-- action bars then. issecurevariable is Blizzard's way to ask for that. Compared before and after, so nothing older counts.
+local TRACED = {"EditModeManagerFrame", "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft",
+    "MultiBar5", "MultiBar6", "MultiBar7", "StanceBar", "PetActionBar", "PossessActionBar"}
+local function traces()
+    if type(issecurevariable) ~= "function" then return end
+    local found = {}
+    local function look(name, frame)
+        UI.Foreign(frame, function(part)
+            for key in pairs(part) do
+                if type(key) == "string" then
+                    local secure, by = issecurevariable(part, key)
+                    if not secure and by == "NoRushFlow" then found[name .. "." .. key] = true end
+                end
+            end
+        end)
+    end
+    for _, name in ipairs(TRACED) do
+        local frame = _G[name]
+        look(name, frame)
+        UI.Foreign(frame, function(bar)
+            for index, button in ipairs(type(bar.actionButtons) == "table" and bar.actionButtons or {}) do look(name .. index, button) end
+        end)
+    end
+    return found
+end
+local traced
+local function afterSelection(before)
+    local tries = 0
+    local function look()
+        tries = tries + 1
+        if InCombatLockdown() then tries = 0 return C_Timer.After(2, look) end
+        local ok, _, active = pcall(layoutState)
+        if not (ok and active) then
+            if tries < 10 then return C_Timer.After(.5, look) end
+            uiDB.layoutCheck = "inactive"
+            return UI.Message(L["Layoutauswahl nicht bestätigt. Bitte Einrichtung erneut starten."])
+        end
+        local after, new = traces(), {}
+        for key in pairs(after or {}) do if not (before and before[key]) then new[#new + 1] = key end end
+        table.sort(new)
+        traced = traced or #new > 0 -- Until the reload, also when the next selection leaves nothing new.
+        uiDB.layoutCheck = not (before and after) and "unknown" or #new > 0 and table.concat(new, " ", 1, math.min(#new, 12))
+            or traced and "earlier" or "clean"
+        if uiDB.layoutCheck == "clean" then
+            return UI.Message((say("Das Layout „NoRushFlow“ ist aktiv.", "The layout \"NoRushFlow\" is active.")
+                :gsub("NoRushFlow", function() return UI.RestoredLayoutName() end, 1)))
+        end
+        NRF.AskReload(say("Das Layout ist aktiv. Damit WoW die Aktionsleisten im Kampf nicht sperrt, wird die Oberfläche einmal neu geladen.",
+            "The layout is active. The interface reloads once, so that WoW does not lock the action bars in combat."), function()
+            local known, _, still = pcall(layoutState)
+            return known and still == true
+        end)
+    end
+    C_Timer.After(1, look)
+end
+
 function UI.RestoreEditLayout()
     if not UI.started or uiDB.keepLayout == false then return end
     if not kompaktOn() and not UI.GetCharacterSettings().usesLayout then return end
@@ -386,36 +500,47 @@ function UI.RestoreEditLayout()
         return
     end
     restorePending = nil
+    -- Never a layout question or reload in a dungeon, raid or scenario: a line in the chat, the question follows outside,
+    -- on the loading screen that leaves the instance (zentrale #52).
+    if IsInInstance and IsInInstance() then
+        local ok, _, active = pcall(layoutState)
+        if ok and active == false and not hintShown then
+            hintShown = true
+            UI.Message(say("Das Layout ist hier nicht aktiv. Die Frage zum Neuladen folgt außerhalb der Instanz.",
+                "The layout is not active here. The reload prompt follows outside the instance."))
+        end
+        return
+    end
     local manager = EditModeManagerFrame
     if manager and manager.IsShown and manager:IsShown() then return end
     local ok, index, active = pcall(layoutState)
     if ok and active then promptShown = false end
     if not ok or not index or active or promptShown then return end
     promptShown = true
-    -- Selecting a layout from addon code taints the action bars until the next reload; in combat
-    -- Blizzard then blocks showing their buttons. So the switch and the reload happen in one click,
-    -- and declining leaves Blizzard's layout for this specialization untouched.
+    -- Declining the question leaves Blizzard's layout for this specialization untouched.
     StaticPopupDialogs.NORUSHFLOW_LAYOUT_RESTORED = {
-        text = kompaktOn()
-            and say("Das Layout „NoRushFlow“ für diesen Charakter bzw. diese Spezialisierung laden? Die UI wird dazu neu geladen.",
-                "Load the layout \"NoRushFlow\" for this character or specialization? The UI reloads for this.")
-            or L["NoRushFlow-Layout für diese Spezialisierung laden? Die UI wird dazu neu geladen."],
-        button1 = L["UI neu laden"],
+        text = (say("Das Layout „NoRushFlow“ für diese Spezialisierung laden?",
+            "Load the layout \"NoRushFlow\" for this specialization?")
+            :gsub("NoRushFlow", function() return UI.RestoredLayoutName() end, 1)),
+        button1 = say("Layout laden", "Load layout"),
         button2 = L["Später"],
         OnAccept = function()
             if InCombatLockdown() then return end
+            -- The question was left open and answered in a dungeon: it comes again outside.
+            if IsInInstance and IsInInstance() then promptShown = false return UI.RestoreEditLayout() end
             local current, slot, isActive = pcall(layoutState)
             if not current or not slot then return end
+            local before = traces()
             if not isActive and not xpcall(function() C_EditMode.SetActiveLayout(slot) end, reportLayoutError) then
                 return
             end
-            ReloadUI()
+            afterSelection(before)
         end,
         timeout = 0,
         whileDead = true,
         hideOnEscape = true,
     }
-    StaticPopup_Show("NORUSHFLOW_LAYOUT_RESTORED")
+    NRF.ShowDialog("NORUSHFLOW_LAYOUT_RESTORED")
 end
 
 local specSwitching, loginChecked

@@ -12,7 +12,8 @@ function NRF.Initialize()
     NRF.loaded = {}
     for _,module in ipairs(NRF.modules) do
         NRF.db[module.key] = NRF.db[module.key] or {}
-        if NRF.db.enabled[module.key]==nil then NRF.db.enabled[module.key]=module.defaultEnabled~=false end
+        -- The bars start with the first click in the setup. Until then the choice stays open and is not written down as "off".
+        if NRF.db.enabled[module.key]==nil and module.key~="bars" then NRF.db.enabled[module.key]=module.defaultEnabled~=false end
         if NRF.db.enabled[module.key] then
             NRF[module.loader]()
             NRF.loaded[module.key] = true

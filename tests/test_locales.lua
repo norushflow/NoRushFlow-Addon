@@ -21,7 +21,7 @@ local function edges(text) return text:match("^%s*"), text:match("%s*$") end
 local locales, groups = {}, {}
 for line in io.lines("NoRushFlow.toc") do
     local client, group, locale = line:match("^(%a+)\\Locales\\(%a+)\\(%a%a%a%a)%.lua")
-    if client and locale ~= "enUS" and locale ~= "deDE" then
+    if client and locale ~= "enUS" then
         locales[#locales + 1] = { client = client, group = group, locale = locale, path = line:gsub("\\", "/"):gsub("\r", "") }
     end
 end
@@ -33,13 +33,11 @@ for _, entry in ipairs(locales) do
     local english = { L = {} }
     run(base .. "enUS.lua", "enUS", english)
     local translated = { L = {} }
-    for key, value in pairs(english.L) do translated.L[key] = value end
-    local before = {}
-    for key, value in pairs(translated.L) do before[key] = value end
-    run(entry.path, entry.locale:gsub("^esMX$", "esES"), translated)
-    local seen = 0
+    run(entry.path, entry.locale, translated)
+    for key in pairs(english.L) do
+        assert(translated.L[key] ~= nil, entry.path .. ": missing " .. key)
+    end
     for key, value in pairs(translated.L) do
-        if value ~= before[key] then seen = seen + 1 end
         local source = english.L[key]
         assert(source ~= nil, entry.path .. ": key not in enUS: " .. key)
         assert(type(value) == "string", entry.path .. ": not a string: " .. key)
@@ -47,16 +45,10 @@ for _, entry in ipairs(locales) do
             assert(count(value, pattern) == count(source, pattern),
                 entry.path .. ": placeholder mismatch (" .. pattern .. ") in: " .. key)
         end
-        local a1, a2 = edges(source)
+        local a1, a2 = edges(entry.locale == "deDE" and key or source)
         local b1, b2 = edges(value)
         assert(a1 == b1 and a2 == b2, entry.path .. ": leading or trailing space differs: " .. key)
     end
-    local total = 0
-    for _ in pairs(english.L) do total = total + 1 end
-    -- Identical words (Gold, Horde, Tank …) may equal the English text, so count the file's own entries.
-    local lines = 0
-    for _ in io.lines(entry.path) do lines = lines + 1 end
-    assert(lines >= total, entry.path .. ": fewer entries than enUS (" .. lines .. " lines, " .. total .. " keys)")
     checked = checked + 1
 end
 

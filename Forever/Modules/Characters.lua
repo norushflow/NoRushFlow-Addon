@@ -637,7 +637,7 @@ for i, col in ipairs(COLS) do
 local btn = ui.headers[i]
 local selected = s.key == col.key
 local arrow = selected and (s.asc and " +" or " -") or ""
-btn.text:SetTextColor(unpack(selected and Color.gold or Color.text))
+btn.text:SetTextColor(unpack(selected and Color.accent or Color.text))
 btn.text:SetText(col.title .. arrow)
 fitLabel(btn.text, col.w - 6)
 end

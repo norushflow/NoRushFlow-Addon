@@ -10,7 +10,7 @@ local XP = {}
 UI.XPBar = XP
 
 local SEGMENTS, LINE = 20, 4
-local GOLD, AMBER = Color.gold or {1, .82, .44}, {.93, .66, .32}
+local GOLD, AMBER = Color.xp, Color.xpStart
 local RESTED, QUESTS = Color.info or {.55, .80, .94}, Color.success or {.51, .84, .44}
 local de = GetLocale() == "deDE"
 local COMMA = {deDE = true, frFR = true, esES = true, itIT = true, ptBR = true, ruRU = true}
@@ -168,7 +168,7 @@ local function create()
         frame.ticks[i] = tick
     end
     frame.spark = top:CreateTexture(nil, "OVERLAY", nil, 2)
-    frame.spark:SetColorTexture(1, .95, .80, .9)
+    frame.spark:SetColorTexture(unpack(Color.xpSpark))
     frame.spark:SetSize(2, LINE + 4)
     frame.text = Style.Text(frame, "small", Color.text)
     frame.text:SetPoint("TOP", line, "BOTTOM", 0, -3)

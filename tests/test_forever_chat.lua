@@ -29,7 +29,7 @@ end
 local settings={}
 local tabOpened, online, toast = nil, 2, "1"
 local UI={Style={Text=frame,Font=function(f,size) f:SetFont("Inter",size) end,
-    Color={text={1,1,1},success={0,1,0},gold={1,1,0}}},Public=function() return true end}
+    Color={text={1,1,1},success={0,1,0},gold={1,1,0},accent={1,.85,.55}}},Public=function() return true end}
 function UI.Foreign(f,fn)
     if not f then return false end
     if f.forbidden then return false,"forbidden" end

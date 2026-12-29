@@ -7,6 +7,8 @@ local addonName, UI = ...
 local L = UI.L
 local Style = UI.Style
 UI.VERSION = C_AddOns.GetAddOnMetadata(addonName, "Version")
+-- Private test packages carry an ID behind the release version. The setup only asks again for a new release.
+UI.RELEASE = UI.VERSION and UI.VERSION:gsub("%-test%..*$", "") or nil
 -- Setup acknowledgement belongs to this character, not the account layout.
 function UI.GetCharacterSettings()
     return uiCharacter
@@ -14,14 +16,25 @@ end
 function UI.Public(value)
     return not (issecretvalue and issecretvalue(value))
 end
+-- True while the arrangement of Forever is the active Edit Mode layout (zentrale #52). Until then, and with "Design: bisher",
+-- everything keeps its earlier place. Once seen it holds until the next reload.
+local lookPlaced
+function UI.LookPlaced()
+    if not lookPlaced and UI.LookStyle and NRF.LookLayout and UI.ActiveEditLayout then
+        lookPlaced = NRF.LookLayout.Is(UI.ActiveEditLayout())
+    end
+    return lookPlaced or false
+end
 -- Auch Methoden-/Feldauflösung fremder Frames gehört in den Schutzblock.
+-- One shared function: a new one per call was a main source of short-lived memory (#13).
+local function shielded(frame, action)
+    local forbidden = frame:IsForbidden()
+    if not UI.Public(forbidden) or forbidden then error("forbidden") end
+    return action(frame)
+end
 function UI.Foreign(frame, action)
     if not UI.Public(frame) or not frame then return false end
-    return pcall(function()
-        local forbidden = frame:IsForbidden()
-        if not UI.Public(forbidden) or forbidden then error("forbidden") end
-        return action(frame)
-    end)
+    return pcall(shielded, frame, action)
 end
 function UI.Text(parent, size, point, relative, x, y, color, flags)
     local text = Style.Text(parent, size, color, flags)
@@ -44,6 +57,18 @@ function UI.StyleStatusBar(bar)
 end
 local fadeTexture = "Interface\\AddOns\\NoRushFlow\\Retail\\Media\\UnitFade.tga"
 function UI.StyleFadedBar(status, withTrack, texture)
+    -- Standard secondary resources (including Brewmaster Stagger) use the
+    -- same flat inset as the HUD. No mask, gradient or colour over the fill.
+    -- The caller still owns the full length, class colour, values and events.
+    local k = UI.Kompakt
+    if withTrack and not texture and k and k.pal and k.pal.gauge then
+        status:SetStatusBarTexture(Style.WHITE)
+        local track = status:CreateTexture(nil, "BACKGROUND")
+        track:SetAllPoints(status)
+        track:SetColorTexture(unpack(k.pal.gauge))
+        k.Rim(status, k.pal.rim, "OVERLAY", 1)
+        return
+    end
     texture = texture or fadeTexture
     status:SetStatusBarTexture(Style.WHITE)
     -- The mask stays on the fixed bar geometry as the native fill changes.
@@ -92,7 +117,7 @@ local events = CreateFrame("Frame")
 for _, event in ipairs({
     "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED",
     "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED", "PLAYER_ENTERING_WORLD",
-    "GROUP_ROSTER_UPDATE", "ADDON_LOADED", "EDIT_MODE_LAYOUTS_UPDATED", "PET_BATTLE_CLOSE",
+    "GROUP_ROSTER_UPDATE", "ADDON_LOADED", "EDIT_MODE_LAYOUTS_UPDATED", "PET_BATTLE_CLOSE", "PLAYER_SPECIALIZATION_CHANGED",
 }) do
     events:RegisterEvent(event)
 end
@@ -107,9 +132,13 @@ local REAPPLY = {
     UI_SCALE_CHANGED = true,
     DISPLAY_SIZE_CHANGED = true,
     PET_BATTLE_CLOSE = true, -- the game restores its own minimap column after a pet battle
+    -- The game places every frame of the layout again, in its own handler and perhaps after ours. A specialization brings its
+    -- layout without a layout event: the buffs then stood wrong until the Edit Mode was opened and closed (zentrale #80).
+    EDIT_MODE_LAYOUTS_UPDATED = true,
+    PLAYER_SPECIALIZATION_CHANGED = true,
 }
 function UI.ReapplySoon()
-    for _, delay in ipairs({0.6, 2}) do
+    for _, delay in ipairs({0, 0.6, 2}) do
         C_Timer.After(delay, function()
             if UI.started and not InCombatLockdown() then UI.ApplyLayout() end
         end)
@@ -117,7 +146,8 @@ function UI.ReapplySoon()
 end
 
 local raidState
-events:SetScript("OnEvent", function(_, event)
+events:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_SPECIALIZATION_CHANGED" and unit and unit ~= "player" then return end
     if event == "PLAYER_LOGIN" then
         uiDB.positions = uiDB.positions or {}
         uiDB.positions.chat = nil -- Retire only the unused addon chat anchor.
@@ -204,7 +234,9 @@ function UI.Start()
     if UI.CreateHelpTips then UI.CreateHelpTips() end
     UI.CreateLayout()
     UI.ApplyLayout()
+    if UI.LookStyle and uiDB.blizzardSkin ~= false and UI.StartNativeLook then UI.StartNativeLook() end
     UI.started = true
+    if UI.StartGuide then UI.StartGuide() end
     UI.Foreign(QuestFrame, function(dialog)
         dialog:HookScript("OnShow", anchorQuestDialog)
         -- Blizzard also positions the panel again while it is already open.
@@ -221,64 +253,60 @@ function UI.Start()
     raidState = (IsInRaid and IsInRaid()) and true or false
     UI.Message(L["Version %s geladen. /nrf ui zeigt die Befehle."]:format(UI.VERSION))
 end
-local waitingForActionBars
-local setupExtra -- step run once when the setup completes (the preset), before the reload button
-local actionBarFailure = "Aktionsleisten 2 bis 4 wurden nicht bestätigt. Bitte die WoW-Optionen prüfen."
-
-local function finishSetup()
-    local viewerDisabled = pcall(function()
-        local key = "cooldownViewerEnabled"
-        local value = C_CVar.GetCVar(key)
-        assert(UI.Public(value) and type(value) == "string")
-        if value ~= "0" then
-            C_CVar.SetCVar(key, "0")
-            value = C_CVar.GetCVar(key)
-            assert(UI.Public(value) and value == "0")
-        end
-    end)
-    if not viewerDisabled then UI.Message(L["Abklingzeitmanager konnte nicht deaktiviert werden. Bitte die WoW-Optionen prüfen."]) end
-    UI.GetCharacterSettings().welcomeVersion = UI.VERSION
-    uiDB.enabled = true
-    if NRF.DisableBuddyRotation() then UI.Message(L["BuddyRotation wurde deaktiviert, NoRushFlow enthält die Rotation. Gilt nach /reload."]) end
-    local extra = setupExtra
-    setupExtra = nil
-    if extra then pcall(extra) end
-    UI.ShowSetupComplete()
-end
-
-local function confirmActionBars(remaining)
-    if InCombatLockdown() then
-        waitingForActionBars = nil
-        UI.Message(L["Bitte nach dem Kampf erneut versuchen."])
-        return
+-- The layout step of the setup, only after its click: the layout "NoRushFlow", bars 2 to 4, no cooldown manager of WoW.
+-- `finish(ok, why)` is always called, once.
+local setupRunning
+function UI.ApplySetupLayout(finish)
+    local combat = L["Bitte nach dem Kampf erneut versuchen."]
+    if InCombatLockdown() then return finish(false, combat) end
+    if setupRunning then return finish(false) end
+    setupRunning = true
+    local function answer(ok, why)
+        setupRunning = nil
+        finish(ok, why)
     end
-    local ok, bar2, bar3, bar4 = pcall(GetActionBarToggles)
-    if ok and UI.Public(bar2) and UI.Public(bar3) and UI.Public(bar4)
-        and bar2 == true and bar3 == true and bar4 == true then
-        waitingForActionBars = nil
-        finishSetup()
-    elseif remaining > 0 and ok then
-        C_Timer.After(0.2, function() confirmActionBars(remaining - 1) end)
-    else
-        waitingForActionBars = nil
-        UI.Message(L[actionBarFailure])
-    end
-end
-
--- Called only by the explicit setup button after displaying the overwrite warning.
-function UI.RunSetup(onComplete)
-    if InCombatLockdown() then UI.Message(L["Bitte nach dem Kampf erneut versuchen."]); return end
-    if waitingForActionBars then return end
-    setupExtra = nil
-    -- The setup builds the NoRushFlow layout ("NoRushFlow"): the only Retail layout.
     local spec = UI.Kompakt and UI.Kompakt.LayoutSpec and UI.Kompakt.LayoutSpec() or nil
-    if not UI.EnableEditLayout(spec) then return end
-    setupExtra = onComplete
-    UI.CompleteEditLayoutSetup(function()
-        if InCombatLockdown() then
-            UI.Message(L["Bitte nach dem Kampf erneut versuchen."])
-            return
+    local started, _, problem = UI.EnableEditLayout(spec, true) -- the page has named what is replaced
+    if not started then return answer(false, problem) end
+    local barFailure = L["Aktionsleisten 2 bis 4 wurden nicht bestätigt. Bitte die WoW-Optionen prüfen."]
+    local complete = NRF.SetupSteps.Guard(function()
+        local viewerDisabled = pcall(function()
+            local key = "cooldownViewerEnabled"
+            local value = C_CVar.GetCVar(key)
+            assert(UI.Public(value) and type(value) == "string")
+            if value ~= "0" then
+                C_CVar.SetCVar(key, "0")
+                value = C_CVar.GetCVar(key)
+                assert(UI.Public(value) and value == "0")
+            end
+        end)
+        if not viewerDisabled then UI.Message(L["Abklingzeitmanager konnte nicht deaktiviert werden. Bitte die WoW-Optionen prüfen."]) end
+        uiDB.enabled = true
+        if NRF.DisableBuddyRotation() then UI.Message(L["BuddyRotation wurde deaktiviert, NoRushFlow enthält die Rotation. Gilt nach /reload."]) end
+        answer(true)
+    end, function() answer(false) end)
+    -- SetActionBarToggles only stores the choice. Without WoW's own options the bars themselves appear at the next loading screen, so a
+    -- new character had no bar 3 to fill (play test 89). Only what is chosen and still hidden, and never beside a vehicle bar.
+    local function showActionBars()
+        if not MainActionBar or MainActionBar:IsShown() ~= true then return end
+        for _, name in ipairs({"MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight"}) do
+            local bar = _G[name]
+            if bar and bar:IsShown() == false then bar:SetShown(true) end
         end
+    end
+    local function confirmActionBars(remaining)
+        if InCombatLockdown() then return answer(false, combat) end
+        local ok, bar2, bar3, bar4 = pcall(GetActionBarToggles)
+        if ok and UI.Public(bar2) and UI.Public(bar3) and UI.Public(bar4)
+            and bar2 == true and bar3 == true and bar4 == true then
+            pcall(showActionBars)
+            complete()
+        elseif remaining > 0 and ok then
+            C_Timer.After(0.2, function() confirmActionBars(remaining - 1) end)
+        else answer(false, barFailure) end
+    end
+    UI.CompleteEditLayoutSetup(function()
+        if InCombatLockdown() then return answer(false, combat) end
         local ok = pcall(function()
             local bar2, bar3, bar4, bar5, bar6, bar7, bar8 = GetActionBarToggles()
             local toggles = {bar2, bar3, bar4, bar5, bar6, bar7, bar8}
@@ -291,16 +319,28 @@ function UI.RunSetup(onComplete)
                 SetActionBarToggles(true, true, true, bar5, bar6, bar7, bar8)
             end
         end)
-        if not ok then UI.Message(L[actionBarFailure]); return end
-        waitingForActionBars = true
+        if not ok then return answer(false, barFailure) end
         confirmActionBars(10)
-    end)
+    end, function(reason) answer(false, reason) end, true)
 end
 
 SlashCmdList.NRFUI = function(message)
     local command = (message or ""):lower():match("^%s*(.-)%s*$")
     if InCombatLockdown() then UI.Message(L["Bitte nach dem Kampf erneut versuchen."]); return end
-    if command == "layoutstatus" then
+    if command == "zygor" and UI.ToggleGuide then
+        UI.ToggleGuide()
+        UI.Message(UI.GuideStatus())
+    elseif command == "zygor status" and UI.GuideStatus then
+        UI.Message(UI.GuideStatus())
+    elseif (command == "zygor an" or command == "zygor on" or command == "zygor aus" or command == "zygor off")
+        and UI.SetGuideMode then
+        UI.SetGuideMode(command == "zygor an" or command == "zygor on")
+        UI.Message(UI.GuideStatus())
+    elseif command:match("^guide%f[%W]") and UI.GuideChoice then
+        UI.GuideChoice.Command(command:sub(7))
+    elseif command == "quests" and UI.ToggleGuideQuests then
+        UI.ToggleGuideQuests()
+    elseif command == "layoutstatus" then
         UI.PrintEditLayoutStatus()
     elseif command == "kompakt" or command:match("^kompakt%s") then
         UI.Kompakt.Command(command:match("^kompakt%s*(.*)$"))
@@ -310,20 +350,20 @@ SlashCmdList.NRFUI = function(message)
         UI.editLayoutPending = nil
         uiDB.enabled = false
         UI.Message(L["Neustart ohne UI-Eingriffe. Danach Blizzard-Bearbeitungsmodus normal öffnen; zurück mit /nrf setup."])
-        ReloadUI()
+        NRF.AskReload()
     elseif command == "on" then
         UI.ShowWelcome(true)
     elseif command == "off" then
         UI.editLayoutPending = nil
         uiDB.enabled = false
-        ReloadUI()
+        NRF.AskReload()
     elseif not UI.started then
         UI.Message(L["Deaktiviert. Mit /nrf setup einschalten."])
     elseif command == "groupframes off" or command == "groupframes on" then
         local enabled = command == "groupframes on"
         if (uiDB.groupFrames ~= false) ~= enabled then
             uiDB.groupFrames = enabled
-            ReloadUI()
+            NRF.AskReload()
         end
     elseif command == "raidtest" or command:match("^raidtest%s") then
         UI.RaidTest(command:match("^raidtest%s*(.*)$"))
@@ -333,7 +373,7 @@ SlashCmdList.NRFUI = function(message)
         uiDB.positions = {}
         UI.ApplyLayout()
     else
-        UI.Message(L["/nrf ui reset · groupframes off/on · raidtest 20 · raidtest off · blizzard · off · on · layoutstatus · presetstatus."])
+        UI.Message(L["/nrf ui reset · groupframes off/on · raidtest 20 · raidtest off · blizzard · off · layoutstatus · presetstatus."])
         UI.Message("/nrf ui kompakt layout · status · font 10–20")
     end
 end

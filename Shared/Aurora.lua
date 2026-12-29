@@ -560,6 +560,12 @@ function NRF.AuroraMenu(base)
     return style
 end
 
+-- The style of a Retail window: the Forever look while it is on (Retail/Modules/Kompakt/Look.lua), otherwise this layer.
+function NRF.LookMenu(base)
+    local style = base.lookStyle
+    return style and style.menu or NRF.AuroraMenu(base)
+end
+
 -- Classic Blizzard look for menu windows: native frame, buttons, check boxes and fonts in gold
 -- and white. Wraps any Forever base style and keeps its spacing and helpers. Used by Forever only.
 local native = {}

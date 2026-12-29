@@ -4,6 +4,8 @@ NRF.Register("Forever", "UI", function(...)
 local _, UI, config = ...
 local Style = UI.Style
 local Color = Style.Color
+-- The Forever look: the fine dark edge of the minimap on every button (zentrale #42).
+local rim = Style.look and Color.mapEdge or Color.border
 
 -- Preserve the existing map position and the native below-map header option.
 local function hideCoordinates()
@@ -18,14 +20,14 @@ events:SetScript("OnEvent", function()
 end)
 
 NRF.CreateMinimapBar(UI, config, {
-    palette = {rimSoft = Color.border, mint = Color.gold, sunken = Color.inset, surface = Color.background},
+    palette = {rimSoft = rim, mint = Color.gold, sunken = Color.inset, surface = Color.background},
     own = "ForeverbuddyMinimapButton",
     omnium = false,
     buttonPlate = function(button)
         local plate = button:CreateTexture(nil, "BACKGROUND", nil, -3)
         plate:SetAllPoints(button)
         plate:SetColorTexture(Color.inset[1], Color.inset[2], Color.inset[3], .55)
-        return Style.Border(button, Color.border, "BORDER")
+        return Style.Border(button, rim, "BORDER")
     end,
     barPlate = function() end,
     anchor = function(bar)

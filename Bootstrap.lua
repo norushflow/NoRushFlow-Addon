@@ -1,19 +1,26 @@
 local addonName, NRF = ...
 
 function NRF.SetMinimapLogo(button, icon)
-    icon:SetTexture("Interface\\AddOns\\" .. addonName .. "\\Shared\\Media\\NoRushFlow.tga")
+    -- The round button gets its own dark ground, so that the wings of the crest stay clear of the ring.
+    icon:SetColorTexture(16/255, 19/255, 25/255, 1)
     local mask = button:CreateMaskTexture()
     mask:SetAllPoints(icon)
     mask:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     icon:AddMaskTexture(mask)
+    -- The button strip (MinimapBar.lua) takes `icon` as the picture and lifts it to sublevel 2: the crest stays above.
+    button.icon = icon
+    local mark = button:CreateTexture(nil, "ARTWORK", nil, 3)
+    mark:SetTexture("Interface\\AddOns\\" .. addonName .. "\\Shared\\Media\\NoRushFlowMark.tga")
+    mark:SetSize(20, 20)
+    mark:SetPoint("CENTER", icon, "CENTER")
 end
 
--- Logo mark without lettering for the /nrf and setup headers; the texture has a transparent backdrop.
-function NRF.SetMenuLogo(panel, width, centerY)
-    width = width or 64
+-- The crest (as wide as high) for the /nrf and setup headers; the texture has a transparent backdrop.
+function NRF.SetMenuLogo(panel, size, centerY)
+    size = size or 48
     local logo = panel:CreateTexture(nil, "ARTWORK")
-    logo:SetSize(width, width / 2)
-    logo:SetPoint("LEFT", panel, "TOPLEFT", 14, centerY or -36)
+    logo:SetSize(size, size)
+    logo:SetPoint("CENTER", panel, "TOPLEFT", 46, centerY or -36)
     logo:SetTexture("Interface\\AddOns\\" .. addonName .. "\\Shared\\Media\\NoRushFlowMark.tga")
     return logo
 end
@@ -43,6 +50,7 @@ function NoRushFlow_GetDesign()
         end
         return "blizzard"
     end
+    if NRF.Mondstahl then return "mondstahl", NRF.Mondstahl.Colors() end
     local name = NRF.auroraVariant or "aurora"
     return name, NRF.AuroraColors(name)
 end
@@ -81,6 +89,7 @@ SlashCmdList.NORUSHFLOW = function(input)
     if handler then
         return handler(args)
     end
+    if flavor == "Forever" and id == "NRFBARS" and NRF.rotationNamespace then return NRF.rotationNamespace.Toggle("bars") end
     if id then
         print(GetLocale() == "deDE" and "NoRushFlow: Funktion derzeit nicht aktiv."
             or "NoRushFlow: This feature is currently inactive.")
@@ -91,6 +100,7 @@ end
 
 local config = {}
 local version = C_AddOns.GetAddOnMetadata(addonName, "Version")
+version = version and version:gsub("%-test%..*$", "") or nil -- Without the ID of a private test package.
 local function storage(value)
     value = type(value) == "table" and value or {}
     value[flavor] = type(value[flavor]) == "table" and value[flavor] or {}
@@ -105,6 +115,15 @@ end
 local function isLoaded(name)
     local check = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
     return check and check(name)
+end
+
+-- Only for this character: without a name WoW disables the addon for all of them, and the others
+-- still need BuddyRotation loaded once so they get the note about their own sequences.
+local function disableBuddy(disable)
+    local player = UnitName and UnitName("player")
+    if not player then return false end
+    disable("BuddyRotation", player)
+    return true
 end
 
 -- Setup switches the standalone BuddyRotation off: NoRushFlow contains the same rotation module
@@ -124,8 +143,7 @@ function NRF.DisableBuddyRotation()
         end
     end
     if not active then return false end
-    disable("BuddyRotation")
-    return true
+    return disableBuddy(disable)
 end
 
 local function loadComponent(name, namespace)
@@ -166,6 +184,27 @@ local function startUI()
     end
 end
 
+-- NoRushFlow starts with its own rotations and copies nothing from BuddyRotation. A character that still
+-- has sequences there is told so once, some seconds after login and never in combat. Asked only then, so the order of loading is no matter.
+local function watchBuddySwitch(nrf)
+    if config.character.buddySwitchNoted then return end
+    local frame = CreateFrame("Frame")
+    local function tell()
+        if config.character.buddySwitchNoted or not isLoaded("BuddyRotation") then return end
+        if InCombatLockdown() then return frame:RegisterEvent("PLAYER_REGEN_ENABLED") end
+        frame:UnregisterEvent("PLAYER_REGEN_ENABLED")
+        local _, class = UnitClass("player")
+        if not class or not NRF.Legacy.MissingRotations(_G, nrf.db, class) then return end
+        config.character.buddySwitchNoted = true
+        print(NRF.Inline("NoRushFlow: Eigene Folgen aus BuddyRotation werden nicht übernommen und bleiben dort erhalten. Neu anlegen: /nrf rotation. Zurück: NoRushFlow aus, BuddyRotation an, dann /reload.",
+            "NoRushFlow: Your own BuddyRotation sequences are not copied and stay saved there. Rebuild them: /nrf rotation. To go back: disable NoRushFlow, enable BuddyRotation, then /reload."))
+    end
+    frame:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_LOGIN" then C_Timer.After(12, tell) else tell() end
+    end)
+    frame:RegisterEvent("PLAYER_LOGIN")
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", function(self, event, name)
@@ -173,24 +212,23 @@ events:SetScript("OnEvent", function(self, event, name)
     self:UnregisterEvent(event)
     NoRushFlowDB, config.account = storage(NoRushFlowDB)
     NoRushFlowCharDB, config.character = storage(NoRushFlowCharDB)
-    NRF.Legacy.ImportData(config, previous, version, _G)
     if flavor == "Retail" and NRF.SetAuroraVariant then
-        -- Read only: a created table would block the deferred legacy import.
         local ui = config.account.ui
-        local variant = type(ui) == "table" and ui.auroraVariant or nil
-        -- Aurora Kompakt takes the colours of Aurora Gold (the saved variant itself is not changed).
         local kompakt = NRF.KompaktModel
-        if kompakt and kompakt.IsEnabled(ui) then variant = "gold" end
-        -- ... and its font (Fira Sans Condensed) everywhere NoRushFlow sets a font (Latin and Cyrillic only).
         NRF.PresetFontFile = kompakt and kompakt.UIFont(ui, GetLocale()) or nil
-        NRF.SetAuroraVariant(variant)
+        if NRF.Mondstahl then
+            NRF.auroraVariant = "mondstahl"
+        else
+            NRF.SetAuroraVariant("gold")
+        end
     end
+    if NRF.ApplyForeverDesign then NRF.ApplyForeverDesign(config.account.ui, GetLocale()) end
     local legacyTools = isLoaded(previous.NRF[1])
     local oldUI = isLoaded(previous.UI[1])
 
     if not oldUI then startUI() end
     if not legacyTools then
-        -- Claim the rotation before PLAYER_LOGIN: BuddyRotation loads first and its login handler
+        -- Claim the rotation before PLAYER_LOGIN: the login handler of BuddyRotation, loaded before or after,
         -- stays dormant once the rotation command is taken. NoRushFlow always stays the main addon.
         ensureSettings("buddy")
         local nrf = { db = config.account.buddy, char = config.character.buddy }
@@ -213,25 +251,21 @@ events:SetScript("OnEvent", function(self, event, name)
         -- login, so NoRushFlow is the main addon from then on.
         nrf.DisableOlderBuddy = function()
             local disable = C_AddOns and C_AddOns.DisableAddOn or DisableAddOn
-            if disable and isLoaded("BuddyRotation") then
-                disable("BuddyRotation")
-                return true
-            end
+            if disable and isLoaded("BuddyRotation") then return disableBuddy(disable) end
         end
         NRF.rotationNamespace = nrf
-        if isLoaded("BuddyRotation") then NRF.Legacy.ImportRotation(config, nrf, _G) end
+        watchBuddySwitch(nrf)
         loadComponent("NRF", nrf)
         nrf.Initialize()
     end
 
     if legacyTools or oldUI then
-        -- Some older UI versions finish creating their database at PLAYER_LOGIN.
+        -- Only the note about the older add-ons. Their data is neither copied nor changed (Astra review F1).
         self:RegisterEvent("PLAYER_LOGIN")
         local saveRotation = self:GetScript("OnEvent")
         self:SetScript("OnEvent", function(frame, nextEvent)
             if nextEvent == "PLAYER_LOGIN" then
                 frame:UnregisterEvent(nextEvent)
-                C_Timer.After(0, function() NRF.Legacy.ImportData(config, previous, version, _G) end)
                 reportLegacy(legacyTools and previous.NRF[1])
                 reportLegacy(oldUI and previous.UI[1])
             elseif saveRotation then

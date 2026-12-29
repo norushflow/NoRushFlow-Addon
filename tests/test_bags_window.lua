@@ -8,6 +8,7 @@ local function stub(extra)
         if type(k) == "string" and (k:sub(1, 3) == "nrf" or k == "NewItemTexture" or k == "BattlepayItemTexture" or k == "flashAnim" or k == "newitemglowAnim") then return nil end
         if k == "Show" then return function(self) self.shown = true if rawget(self,"scripts") and self.scripts.OnShow then self.scripts.OnShow(self) end end end
         if k == "Hide" then return function(self) local was = self.shown self.shown = false if was and rawget(self,"scripts") and self.scripts.OnHide then self.scripts.OnHide(self) end end end
+        if k == "SetShown" then return function(self, on) self.visibility = on and true or false end end -- noted only, the rest of this test counts Show
         if k == "IsShown" then return function(self) return self.shown end end
         if k == "SetScript" then return function(self, n, f) rawset(self,"scripts", rawget(self,"scripts") or {}) self.scripts[n] = f end end
         if k == "GetText" then return function(self) return rawget(self,"text") or "" end end
@@ -70,7 +71,7 @@ local env = setmetatable({
     GetGuildBankItemLink = function(_, slot) return slot == 1 and "b" or nil end,
     QueryGuildBankTab = function() end, GetGuildBankMoney = function() return 77 end, GetGuildInfo = function() return "Gilde" end,
     PickupGuildBankItem = function(t, s) _G_PICKED = t .. ":" .. s end, AutoStoreGuildBankItem = function() end,
-    ToggleAllBags = function() end, OpenAllBags = function() end, CloseAllBags = function() end,
+    ToggleAllBags = function() end, ToggleBackpack = function() end, OpenAllBags = function() end, CloseAllBags = function() end,
     ContainerFrameCombinedBags = stub(),
 }, {__index = _G})
 env._G = env
@@ -79,7 +80,7 @@ local function load(path)
 end
 -- NRF_BAGS_FOREVER=1: the Forever adapter (same window, Forever look).
 local forever = os.getenv("NRF_BAGS_FOREVER")
-local nrf = {}
+local nrf = {client = os.getenv("NRF_BAGS_FOREVER") and "Forever" or "Retail"}
 load("Shared/Modules/Bags.lua")("NoRushFlow", nrf)
 local chunk = load(forever and "Forever/Modules/Bags.lua" or "Retail/Modules/Bags.lua")
 assert(loadfile("Shared/Modules/NRFBagStore.lua"))("NoRushFlow", nrf)
@@ -145,6 +146,91 @@ local combined, split, cleared = 1, 1, 0
 env.ContainerFrameCombinedBags.SetAlpha = function(_, value) combined = value end
 env.ContainerFrame1 = stub({SetAlpha = function(_, value) split = value end})
 env.C_NewItems.ClearAll = function() cleared = cleared + 1 end
+if os.getenv("NRF_BAGS_TUTORIAL") then
+    -- Zentrale #30: Blizzard's bag functions (live 12.1.7, separate bags) and the equipment tutorial of
+    -- Exile's Reach, which reopens and resets the bags whenever one of them opens or closes.
+    local chunk = assert(loadstring([[
+        local env, hooks, state, after = ...
+        local function hook(name) if hooks[name] then hooks[name]() end end
+        function env.IsAnyBagOpen() return state.open end
+        local function show() state.open = true if state.tutorial then state.tutorial.BagOpened() end end
+        local function OpenBackpack() if not state.open then env.ToggleBackpack() end end
+        local function OpenAllBagsInternal() OpenBackpack() local _ = 1 end
+        local close = {} -- called as CloseAllBags so the name is in the stack like in the client
+        function close.CloseAllBags()
+            if state.open then state.open = false if state.tutorial then state.tutorial.BagClosed() end end
+            hook("CloseAllBags")
+        end
+        function env.CloseAllBags() close.CloseAllBags() return true end
+        function env.ToggleBackpack()
+            if state.open then env.CloseAllBags() else show() end
+            hook("ToggleBackpack")
+            local _ = 1
+        end
+        function env.OpenAllBags() if not state.open then OpenAllBagsInternal() end hook("OpenAllBags") local _ = 1 end
+        function env.ToggleAllBags()
+            if state.open then env.CloseAllBags() else OpenAllBagsInternal() end
+            hook("ToggleAllBags")
+            local _ = 1
+        end
+    ]], "@ContainerFrame.lua"))
+    local state = {open = false}
+    env.debugstack = function(level) return (debug.traceback("", level + 1)) end
+    chunk(env, hooks, state)
+    local function shown() return _G_NAMED and _G_NAMED.name == "NRFBagWindow" and _G_NAMED.shown or false end
+    local function press(name, expected, label)
+        now = now + 1
+        env[name]()
+        for _ = 1, 6 do now = now + .1 flush() assert(shown() == expected, name .. ": " .. label) end
+        assert(not state.open, "Blizzard's bags stay closed")
+    end
+    now = 20
+    press("ToggleAllBags", true, "B opens") press("ToggleAllBags", false, "B closes")
+    press("ToggleBackpack", true, "backpack key opens") press("ToggleBackpack", false, "backpack key closes")
+    press("ToggleAllBags", true, "B opens")
+    press("OpenAllBags", true, "a window that opens all bags must not close the own one")
+    press("ToggleAllBags", false, "B closes")
+    local helper = assert(loadstring([[
+        local env = ...
+        return {CloseAllBags = function() env.CloseAllBags() local _ = 1 end, OpenAllBags = function() env.OpenAllBags() local _ = 1 end}
+    ]], "@Blizzard_TutorialHelper.lua"))(env)
+    local T = {}
+    function T.Reset() helper.CloseAllBags() T.all = false end
+    function T.BagClosed() T.Reset() end
+    function T.BagOpened()
+        if T.all then return end
+        T.all = true
+        env.C_Timer.After(.1, function() T.all = true helper.OpenAllBags() end)
+    end
+    state.tutorial = T
+    press("ToggleAllBags", true, "B opens during the tutorial and the window stays")
+    now = now + 1 T.Reset() flush()
+    assert(shown(), "opening the character window during the tutorial keeps the bags")
+    press("ToggleAllBags", false, "the next B closes")
+    press("ToggleAllBags", true, "and opens again")
+    -- Retail, "You found a new piece of gear! Press B": the tutorial asks for open bags and starts over when one closes. With
+    -- Blizzard's bags closed below the window it came back forever and blocked every later hint (zentrale #52).
+    if shown() then press("ToggleAllBags", false, "closed again") end
+    local gear, restarts = {IsActive = true}, 0
+    function T.Reset() restarts = restarts + 1 helper.CloseAllBags() T.all = false end
+    env.TutorialManager = {GetTutorial = function(_, name) return name == "ChangeEquipment" and gear or nil end}
+    T.Reset() for _ = 1, 3 do now = now + .1 flush() end
+    restarts, now = 0, now + 1
+    env.ToggleAllBags() for _ = 1, 6 do now = now + .1 flush() end
+    if not os.getenv("NRF_BAGS_FOREVER") then
+        assert(shown() and state.open and restarts == 0, "the gear tutorial finds open bags and moves on")
+        now = now + 1 env.ToggleAllBags() for _ = 1, 6 do now = now + .1 flush() end
+        assert(not shown() and not state.open, "B closes both")
+    else
+        assert(shown() and not state.open, "Forever as before")
+        press("ToggleAllBags", false, "B closes")
+    end
+    gear.IsActive = false
+    press("ToggleAllBags", true, "after the tutorial Blizzard's bags are closed as before")
+    assert(not config.account.bags.lastError, config.account.bags.lastError)
+    print("test_bags_window: tutorial ok")
+    return
+end
 if os.getenv("NRF_BAGS_LOGIN_COMBAT") then
     -- Loading the UI during combat must not create protected buttons.
     combat, now = true, 10
@@ -312,6 +398,25 @@ for _, f in ipairs(created) do
 end
 flush()
 assert(slotCount() == 0)
+-- A place that asks for a width (Retail: both meters below the window) gets exactly that width; the gaps take up the rest.
+do
+    local ns = nrf
+    for _, f in ipairs(created) do if f.kind == "EditBox" then f:SetText("") f.scripts.OnTextChanged(f, true) end end
+    flush()
+    local natural = rawget(win, "w")
+    local meters = natural + 27
+    ns.KompaktBagWidth = function() return meters end
+    ns.RefreshBagAnchor() flush()
+    assert(rawget(win, "w") == meters, "window " .. tostring(rawget(win, "w")))
+    -- Meters far wider than twelve tiles allow: the window keeps its own width.
+    ns.KompaktBagWidth = function() return natural + 400 end
+    ns.RefreshBagAnchor() flush()
+    assert(rawget(win, "w") == natural)
+    ns.KompaktBagWidth = nil
+    ns.RefreshBagAnchor() flush()
+    for _, f in ipairs(created) do if f.kind == "EditBox" then f:SetText("no match here") f.scripts.OnTextChanged(f, true) end end
+    flush()
+end
 now = 2
 hooks.CloseAllBags()
 flush()
@@ -366,6 +471,74 @@ assert(#guildTiles == 2, #guildTiles)
 guildTiles[1].scripts.OnClick(guildTiles[1], "LeftButton")
 assert(_G_PICKED == "1:1")
 assert(config.account.bags.shared["guild:Gilde"], "guild bank stored")
+-- Astra review B9 and B10. The tab of the guild bank leads back to it.
+do
+    local function event(...) for _, f in ipairs(created) do if rawget(f, "scripts") and f.scripts.OnEvent then f.scripts.OnEvent(f, ...) end end flush() end
+    local function tab(text) for _, f in ipairs(created) do if rawget(f, "text") == text and f.scripts.OnClick then return f end end error(text) end
+    local guild = tab("Guild Bank")
+    assert(guild.visibility == true, "the tab of the guild bank is hidden")
+    tab("Bags").scripts.OnClick(tab("Bags")) flush() assert(guild.visibility == true, "no way back from the bags")
+    guild.scripts.OnClick(guild) flush()
+    local function kept() local n = 0 for _ in ipairs(config.account.bags.shared["guild:Gilde"].items) do n = n + 1 end return n end
+    assert(kept() == 1)
+    -- Nothing answered yet: an empty view proves nothing. Answered: the last stack is gone.
+    local item, tabs, rights = env.GetGuildBankItemInfo, 1, {true, true}
+    env.GetNumGuildBankTabs = function() return tabs end
+    env.GetGuildBankTabInfo = function(i) return "T", 1, rights[i] end
+    env.GetGuildBankItemInfo = function() end
+    local function visit() event("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 10) event("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 10) end
+    visit() assert(kept() == 1, "an answer still to come counts as empty")
+    event("GUILDBANKBAGSLOTS_CHANGED") assert(kept() == 0, "the last stack stays in the stored contents")
+    -- WoW shows a stack but does not tell its link yet: the last certain contents of that tab stay, whole and only once. Another tab is stored
+    -- all the same, a tab that is really empty as well, and the link ends it. Without stored contents nothing incomplete is stored.
+    do
+        local link = env.GetGuildBankItemLink
+        local function stored(bag) local n = 0 for _, i in ipairs(config.account.bags.shared["guild:Gilde"].items) do if i.bag == bag then n = n + 1 end end return n end
+        local function answer(n) for _ = 1, n do event("GUILDBANKBAGSLOTS_CHANGED") end end
+        env.GetGuildBankItemInfo = item visit() assert(kept() == 1)
+        env.GetGuildBankItemLink = function() end visit() answer(1) assert(kept() == 1, "a stack without its link counts as gone")
+        env.GetGuildBankItemLink = link answer(1) assert(kept() == 1)
+        local full = {{1, 2}, {1}}
+        env.GetGuildBankItemInfo = function(t, slot) for _, s in ipairs(full[t]) do if s == slot then return 1234, 4, false, false, 1 end end end
+        env.GetGuildBankItemLink, tabs = function(_, slot) return slot <= 3 and "b" or nil end, 2
+        visit() answer(2) assert(stored(1) == 2 and stored(2) == 1, "both tabs")
+        local all = env.GetGuildBankItemLink
+        env.GetGuildBankItemLink, full[2] = function(t, slot) if t == 2 or slot ~= 2 then return all(t, slot) end end, {}
+        visit() answer(2) assert(stored(1) == 2, "one link missing: tab 1 holds " .. stored(1)) assert(stored(2) == 0, "the empty tab next to it")
+        full[1] = {1} answer(1) assert(stored(1) == 1, "the unnamed stack was taken out")
+        -- A caged pet never becomes an item and does not hold up its tab.
+        full[1] = {1, 5} env.GetGuildBankItemLink = function(_, slot) return slot == 5 and "|Hbattlepet:868:1|h[Pet]|h" or "b" end
+        local instant = env.C_Item.GetItemInfoInstant env.C_Item.GetItemInfoInstant = function(l) if not l:find("battlepet") then return instant(l) end end
+        full[1] = {5} answer(1) assert(stored(1) == 0, "a pet keeps an old stack alive")
+        env.C_Item.GetItemInfoInstant = instant
+        config.account.bags.shared["guild:Gilde"], full[1] = nil, {1}
+        env.GetGuildBankItemLink = function() end visit() answer(2) assert(stored(1) == 0)
+        env.GetGuildBankItemLink = link answer(1) assert(stored(1) == 1, "read in the end")
+        full[1] = {} answer(1) assert(kept() == 0)
+    end
+    -- A tab this character may not look into keeps what another one has seen, also when the other tab is empty.
+    env.GetGuildBankItemInfo, tabs = function(i, slot) if slot == 1 then return 1234, 4, false, false, 1 end end, 2
+    visit() assert(kept() == 2)
+    rights[2], env.GetGuildBankItemInfo = false, function() end
+    visit() event("GUILDBANKBAGSLOTS_CHANGED") assert(kept() == 1 and config.account.bags.shared["guild:Gilde"].items[1].bag == 2, "missing rights")
+    rights[1] = false visit() event("GUILDBANKBAGSLOTS_CHANGED") assert(kept() == 1, "no rights at all")
+    event("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 10) assert(guild.visibility == false, "away from the banker")
+    env.GetGuildBankItemInfo = item
+    -- Without Blizzard's menu the button goes through all the other characters, one after the other.
+    local chars, menu, asked = tab("Characters"), env.MenuUtil, {}
+    env.MenuUtil = nil
+    local store, items = nrf.BagStoreInstance
+    items = store.CharacterItems store.CharacterItems = function(self, key) asked[#asked + 1] = key return items(self, key) end
+    for _, count in ipairs({1, 2}) do
+        if count == 2 then store:SetCharacter("Zweiter-Test", {name = "Zweiter", realm = "Test"}) end
+        asked = {} for _ = 1, 4 do chars.scripts.OnClick(chars) flush() end
+        local seen, n = {}, 0 for _, key in ipairs(asked) do if not seen[key] then seen[key] = true n = n + 1 end end
+        assert(n == count, count .. " characters, seen " .. n)
+    end
+    env.MenuUtil, store.CharacterItems = menu, items
+    -- As before this part: the guild bank with one tab is open.
+    tabs, rights = 1, {true} visit()
+end
 -- Dormant while Baganator is loaded.
 env.C_AddOns.IsAddOnLoaded = function(n) return n == "Baganator" end
 hooks = {}

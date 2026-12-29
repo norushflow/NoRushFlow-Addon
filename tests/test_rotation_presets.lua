@@ -1,4 +1,7 @@
 -- Loads the bundled rotation defaults with a small WoW stub and checks data and import logic.
+-- Run through tests/run.lua. Forever still imports its defaults by itself. Retail never does: there the
+-- drafts (NRF.RotationDrafts) are checked, tests/retail/retail_rotation_restore.lua covers storing them.
+local RETAIL = #ONLY({"Retail"}) == 1
 local function load(client, opts)
     local names = opts.names
     local env = setmetatable({
@@ -15,8 +18,16 @@ local function load(client, opts)
             GetSpellLevelLearned = function(id) return (opts.levels or {})[id] or 0 end,
         },
         GetSpecialization = function() return opts.spec and 1 end,
+        GetShapeshiftFormID = function() return opts.form end,
+        C_SpecializationInfo = opts.specAPI,
+        C_ClassTalents = opts.classTalents,
+        C_AssistedCombat = {IsAvailable = function() return opts.assistant == true end,
+            GetActionSpell = function() return 1229376 end},
+        C_Traits = opts.traits,
+        GetPrimaryTalentTree = function() return opts.primary end,
         GetSpecializationInfo = function() return opts.spec, opts.specName end,
         GetTalentTabInfo = opts.trees and function(tree)
+            if opts.tabID then return tree + 100, opts.trees[tree][1], 0, "icon", opts.trees[tree][2] end
             return opts.trees[tree][1], "icon", opts.trees[tree][2], "file"
         end,
         GetMacroInfo = function(index) return index, 1, (opts.bodies or {})[index] end,
@@ -28,17 +39,14 @@ local function load(client, opts)
     local loader
     local project = { client = client, Register = function(_, _, fn) loader = fn end,
         Inline = function(_, english) return english end }
-    local chunk = assert(loadfile("Shared/Modules/NRFRotationPresets.lua"))
-    if setfenv then setfenv(chunk, env) end
-    chunk("NoRushFlow", project)
     opts.macros = opts.macros or {}
     local NRF = {
         BlockHelpers = opts.helpers,
         char = {},
-        Bars = { MacroLookup = function(key)
+        mockMacro = function(key)
             local present = (opts.macros or {})[key]
             return present and opts.bodies and key or nil, present and "character" or "missing"
-        end },
+        end,
         GetRotationSpells = function()
             local list = {}
             for _, name in ipairs(opts.known) do list[#list + 1] = { name = name, icon = name .. ".tga" } end
@@ -46,18 +54,40 @@ local function load(client, opts)
             return list, opts.bookByID
         end,
     }
-    do
-        local brand
-        assert(loadfile("Shared/Modules/NRFRotationBrand.lua"))("NoRushFlow", { Register = function(_, _, fn) brand = fn end })
-        brand("NoRushFlow", NRF)
+    for _, file in ipairs({"ActionBarGame", "NRFRotationBrand", "NRFRotationCompiler", "NRFRotationStore", "NRFRotationPresets"}) do
+        local chunk = assert(loadfile("Shared/Modules/" .. file .. ".lua"))
+        setfenv(chunk, env)("NoRushFlow", project)
+        loader("NoRushFlow", NRF)
     end
-    loader("NoRushFlow", NRF)
+    NRF.Bars.MacroLookup = NRF.mockMacro
     local stored, synced = {}, 0
+    if RETAIL then
+        assert(client == "Retail")
+        NRF.CharacterRotation = {Eligible = function(spell) return spell ~= nil end}
+        NRF.Bars.Tartarus = {RestorationHeal = function(spell) return spell end}
+        -- The active spellbook: only a learned spell with this ID, never a talent flag alone.
+        NRF.Bars.Spellbook = function()
+            return function(id)
+                for _, name in ipairs(opts.known) do
+                    if names[id] == name then return {id = id, name = name, icon = name .. ".tga"} end
+                end
+            end
+        end
+        local function denied() error("draft check must not store anything") end
+        NRF.StartRotationPresets({records = denied, createRelease = denied, refreshRelease = denied, append = denied})
+        local drafts = assert(NRF.RotationDrafts())
+        return NRF, {drafts.damage, drafts.heal}, function() return 0 end
+    end
     NRF.StartRotationPresets({
         records = function() return stored, opts.data end,
         serial = function() return NRF.char.rotationSerial or 0 end,
         setSerial = function(n) NRF.char.rotationSerial = n end,
-        sync = function(record) synced = synced + 1; record.body = "macro"; opts.macros[record.key] = true end,
+        sync = function(record)
+            synced = synced + 1
+            if opts.reject then return "blocked" end
+            record.body = "macro"
+            opts.macros[record.key] = true
+        end,
     })
     return NRF, stored, function() return synced end
 end
@@ -75,7 +105,7 @@ do
     local function learn(template, names, known)
         assert(#template.cycle >= 1 and #template.cycle <= 9)
         assert(#(template.once or {}) <= 3 and #(template.cd or {}) <= 2)
-        for _, list in ipairs({template.cycle, template.once or {}, template.cd or {}}) do
+        for _, list in ipairs({template.cycle, template.once or {}, template.cd or {}, template.priority or {}}) do
             for _, entry in ipairs(list) do
                 for _, spell in ipairs(type(entry) == "table" and entry or {entry}) do
                     assert(type(spell) == "number" and spell > 0)
@@ -88,7 +118,8 @@ do
         end
     end
     local counts = {}
-    for client, classes in pairs(NRF.RotationPresets) do
+    for _, client in ipairs(RETAIL and {"Retail"} or {"Retail", "Forever"}) do
+        local classes = NRF.RotationPresets[client]
         counts[client] = 0
         for class, data in pairs(classes) do
             local first = assert(starters[client][class], class)
@@ -106,7 +137,28 @@ do
                     local _, stored = load(client, {
                         class = class, className = class, names = names, known = known, assistant = true,
                         spec = client == "Retail" and spec or nil, specName = "Selected", trees = trees,
+                        helpers = RETAIL and {} or nil,
                     })
+                    if RETAIL then
+                        -- Drafts are macro blocks. The assistant is one step of its own at the end.
+                        local function blocks(list)
+                            assert(#list >= 1, class .. spec)
+                            for _, step in ipairs(list) do
+                                assert(step.macro and #step.macro <= 255 and step.macro:find("/cast", 1, true), class .. spec)
+                            end
+                        end
+                        local damage, heal = stored[1], stored[2]
+                        assert(damage and damage.label == "Selected" and not damage.fallback, class .. spec)
+                        blocks(damage.steps)
+                        local assisted = 0
+                        for _, step in ipairs(damage.steps) do
+                            if step.macro:find("Assistent", 1, true) then assisted = assisted + 1 end
+                        end
+                        assert(assisted == 1 and damage.steps[#damage.steps].macro
+                            == "/cast [harm,nodead,nochanneling] Assistent", class .. spec)
+                        assert((heal ~= nil) or not template.heal, class .. spec)
+                        if heal then blocks(heal.steps) end
+                    else
                     local label = client == "Retail" and "Selected" or trees[spec][1]
                     assert(stored[1] and stored[1].label == label,
                         client .. "." .. class .. "." .. spec)
@@ -114,9 +166,10 @@ do
                     local cooldowns = template.cd or {}
                     local opener = #(template.once or {})
                     local assistantCount = client == "Retail" and 1 or 0
-                    local moved = client=="Forever" and class=="HUNTER" and spec==3
+                    local moved = client=="Forever" and class=="HUNTER"
                     assert(not damage.fallback)
                     if moved then assert(#damage.priority==1 and damage.priority[1]==2973)
+                    elseif template.priority then assert(table.concat(damage.priority,",")==table.concat(template.priority,","))
                     else assert(not damage.priority) end
                     if template.blocks then
                         -- One step per macro block, the assistant as the last block.
@@ -125,7 +178,16 @@ do
                             assert(step.macro and #step.macro <= 255 and step.macro:find("/cast ", 1, true))
                         end
                     else
-                        assert(#damage.steps == #template.cycle + opener + #cooldowns + assistantCount - (moved and 1 or 0))
+                        -- A priority spell is tried on every press and leaves its own step
+                        -- (Shield Slam for Protection, Mind Blast for Shadow).
+                        local moved = 0
+                        for _, id in ipairs(damage.priority or {}) do
+                            for _, list in ipairs({template.cycle, template.once or {}, cooldowns}) do
+                                for _, entry in ipairs(list) do if entry == id then moved = moved + 1 end end
+                            end
+                            for _, step in ipairs(damage.steps) do assert(step.name ~= names[id]) end
+                        end
+                        assert(#damage.steps == #template.cycle + opener + #cooldowns + assistantCount - moved)
                     end
                     for i, cooldown in ipairs(template.blocks and {} or cooldowns) do
                         local id = type(cooldown) == "table" and cooldown[1] or cooldown
@@ -138,11 +200,12 @@ do
                         assert(#heal.steps == #template.heal.cycle + #(template.heal.cd or {}))
                         for _, step in ipairs(heal.steps) do assert(step.mouseover and not step.assistant) end
                     end
+                    end
                 end
             end
         end
     end
-    assert(counts.Retail == 40 and counts.Forever == 27)
+    assert(counts.Retail == 40 and (RETAIL or counts.Forever == 27))
 end
 
 -- Client languages: every macro line names its spells as the client reports them for the spell ID.
@@ -179,8 +242,8 @@ do
                                 assert(#step.macro <= 255, locale .. " " .. class .. " " .. spec .. ": macro too long")
                                 for line in step.macro:gmatch("[^\n]+") do
                                     local rest = line:gsub("^/%S+", ""):gsub("%b[]", ""):gsub("reset=%S+", "")
-                                    for entry in rest:gmatch("[^,]+") do
-                                        entry = entry:match("^%s*(.-)%s*$")
+                                    for raw in rest:gmatch("[^,]+") do
+                                        local entry = raw:match("^%s*(.-)%s*$")
                                         assert(entry == "" or allowed[entry] or entry == "Assistent",
                                             locale .. " " .. class .. " " .. spec .. ": fixed name in macro line: " .. line)
                                     end
@@ -195,7 +258,7 @@ do
 end
 
 -- Retail Holy Priest: damage and heal sequences, unknown spells skipped, ranks by name.
-do
+if not RETAIL then
     local names = { [589] = "Schattenwort: Schmerz", [14914] = "Heiliges Feuer", [585] = "Göttliche Pein",
         [33076] = "Gebet der Besserung", [2061] = "Blitzheilung", [2050] = "Heilung" }
     local opts = {
@@ -239,11 +302,32 @@ do
     table.remove(stored, 2)
     opts.fire(nil, "SPELLS_CHANGED")
     assert(#stored == 1 and NRF.char.rotationPresetsOff)
+    NRF.ImportRotationPresets()
+    assert(synced()==9 and #stored==2 and not NRF.char.rotationPresetsOff)
+    opts.reject,opts.assistant=true,false
+    opts.fire(nil,"SPELLS_CHANGED")
+    assert(not stored[1].presetSig and synced()==10)
+    opts.reject=false
+    opts.fire(nil,"UPDATE_MACROS")
+    assert(stored[1].presetSig and synced()==11)
+end
+
+do
+    local opts={class="HUNTER",spec=255,helpers={},specName="Survival",
+        names={[1250646]="Takedown",[56641]="Steady Shot"},known={"Takedown","Steady Shot"}}
+    local _, stored=load("Retail",opts)
+    assert(#stored[1].steps==1 and stored[1].steps[1].macro=="/cast Steady Shot")
+    local long=string.rep("ä",82)
+    opts.spec,opts.names[257044],opts.known[3]=254,long,long
+    opts.helpers.channeled=function(name) return name==long end
+    local _, records=load("Retail",opts)
+    local block=records[1].steps[1].macro
+    assert(#block<=255 and block:find("/stopmacro [channeling]",1,true) and block:find("/cast "..long,1,true))
 end
 
 -- One macro per slot and character for all specializations: another spec's default takes the
--- current key, its old unchanged macro is deleted; an edited default keeps its own macro.
-do
+-- current key, the older macro and edited defaults stay intact.
+if not RETAIL then
     local names = { [589] = "Schattenwort: Schmerz", [14914] = "Heiliges Feuer", [585] = "Göttliche Pein",
         [33076] = "Gebet der Besserung", [2061] = "Blitzheilung", [2050] = "Heilung" }
     local other = {
@@ -262,12 +346,17 @@ do
     local damage, heal = NRF.char.presetKeys.damage, NRF.char.presetKeys.heal
     assert(stored[1].key == damage and stored[2].key == heal and damage ~= heal)
     assert(other[1].key == damage and other[2].key == heal and other[3].key == "NRFRot9")
-    assert(opts.deleted == 1 and not opts.macros.NRFRot7 and opts.macros.NRFRot8 and opts.macros.NRFRot9,
-        "only the unchanged default macro of the other spec is deleted")
+    assert(not opts.deleted and opts.macros.NRFRot7 and opts.macros.NRFRot8 and opts.macros.NRFRot9,
+        "switching templates must leave the macro library intact")
+    local own = {key=damage, preset="damage", presetCustom=true, label="Personal", body="mine", steps={{name="Own"}}}
+    opts.data.specs[256] = {own}
+    opts.fire(nil,"PLAYER_SPECIALIZATION_CHANGED","player")
+    assert(stored[1].key~=damage and stored[1].key==other[1].key and own.key==damage)
+    assert(own.steps[1].name=="Own" and own.body=="mine" and own.label=="Personal" and not opts.deleted)
 end
 
 -- Forever: talent tree with most points, start template before talents, alternatives by rank.
-do
+if not RETAIL then
     local names = { [589] = "Shadow Word: Pain", [585] = "Smite", [8092] = "Mind Blast",
         [2052] = "Lesser Heal", [2061] = "Flash Heal", [17] = "Power Word: Shield", [1240720] = "Penance" }
     local _, stored = load("Forever", {
@@ -301,8 +390,65 @@ do
     assert(#fresh == 2 and fresh[2].preset == "heal" and fresh[2].steps[1].name == "Lesser Heal")
 end
 
+-- Forever's active config reports points by group ID, independently of the order of the results.
+if not RETAIL then
+    local points, staged = {0, 0, 0}, false
+    local groups = {{groupID=11582,displayName="Arcane"}, {groupID=11594,displayName="Fire"},
+        {groupID=11601,displayName="Frost"}}
+    local opts = {
+        class="MAGE", className="Mage", known={"Fireball","Frostbolt","Arcane Blast"},
+        names={[133]="Fireball",[116]="Frostbolt",[400574]="Arcane Blast"},
+        specAPI={GetSpecialization=function() return 1 end}, classTalents={GetActiveConfigID=function() return 22 end},
+        traits={
+            ConfigHasStagedChanges=function(id) assert(id==22) return staged end,
+            GetConfigInfo=function(id) assert(id==22) return {treeIDs={1112}} end,
+            GetGroupDisplayInfoByTreeID=function(tree) assert(tree==1112) return groups end,
+            GetGroupCurrencyInfo=function(id, ids)
+                assert(id==22 and #ids==3)
+                local rows={}
+                for i=3,1,-1 do rows[#rows+1]={traitNodeGroupID=ids[i], currencyInfos={{spent=points[i]}}} end
+                return rows
+            end,
+        },
+    }
+    local nrf, records, synced=load("Forever",opts)
+    assert(records[1].label=="Mage" and nrf.RotationStore.Spec()=="none")
+    points[3], staged=11, true
+    opts.fire(nil,"TRAIT_TREE_CURRENCY_INFO_UPDATED")
+    assert(synced()==1)
+    staged=false
+    opts.fire(nil,"TRAIT_CONFIG_UPDATED")
+    assert(records[1].label=="Frost" and records[1].steps[1].name=="Frostbolt" and nrf.RotationStore.Spec()==3)
+    points[2]=11
+    opts.fire(nil,"ACTIVE_COMBAT_CONFIG_CHANGED")
+    assert(records[1].label=="Fire" and nrf.RotationStore.Spec()==2)
+    points[1]=12
+    opts.fire(nil,"ACTIVE_TALENT_GROUP_CHANGED")
+    assert(records[1].label=="Arcane" and records[1].steps[1].name=="Arcane Blast")
+    opts.traits,opts.classTalents,opts.tabID=nil,nil,true
+    opts.trees={{"Arcane",0},{"Fire",1},{"Frost",8}}
+    local old, legacy=load("Forever",opts)
+    assert(old.RotationStore.Spec()==3 and legacy[1].label=="Frost")
+end
+
+if not RETAIL then
+    local opts={class="DRUID", className="Druid", primary=2, form=1,
+        names={[1082]="Claw",[6807]="Maul",[1328617]="Lacerate"}, known={"Claw","Maul","Lacerate"}}
+    local _, list, synced=load("Forever",opts)
+    assert(list[1].steps[1].name=="Claw")
+    opts.form=5
+    opts.fire(nil,"UPDATE_SHAPESHIFT_FORM")
+    assert(list[1].steps[1].name=="Lacerate" and list[1].steps[2].name=="Maul")
+    opts.form=8
+    opts.fire(nil,"UPDATE_SHAPESHIFT_FORM")
+    assert(synced()==2)
+    opts.form=1
+    opts.fire(nil,"UPDATE_SHAPESHIFT_FORM")
+    assert(list[1].steps[1].name=="Claw" and synced()==3)
+end
+
 -- A Retail Paladin keeps the same action-bar macros as spells and specializations unlock.
-do
+if not RETAIL then
     local opts = {
         class = "PALADIN", className = "Paladin", assistant = true,
         names = { [1279187] = "Crusader Strike", [20271] = "Judgment", [19750] = "Flash of Light",
@@ -364,7 +510,7 @@ do
 end
 
 -- A Forever Paladin can start auto-attacking while its only known offensive spell is a seal.
-do
+if not RETAIL then
     local opts = {
         class = "PALADIN", className = "Paladin",
         names = { [21084] = "Seal of Righteousness", [1311649] = "Seal of Fury", [635] = "Holy Light",
@@ -383,13 +529,14 @@ do
     opts.known[#opts.known + 1] = "Seal of Fury"
     opts.known[#opts.known + 1] = "Holy Shield"
     opts.fire(nil, "CHARACTER_POINTS_CHANGED")
-    assert(damage.label == "Protection" and damage.steps[1].name == "Seal of Fury")
-    assert(not damage.priority and damage.steps[3].name == "Holy Shield")
+    assert(damage.label == "Protection" and damage.steps[1].name == "Holy Strike")
+    -- Seal of Fury and Holy Shield are manual.
+    assert(not damage.priority and #damage.steps == 1)
 end
 
 -- A talent override updates the displayed step while keeping the base cast.
 -- Applying a loadout in combat must wait until combat ends.
-do
+if not RETAIL then
     local opts = {
         class = "MAGE", className = "Mage", spec = 62, specName = "Arcane",
         names = { [30451] = "Arcane Blast", [1295942] = "Prismatic Bolt", [44425] = "Arcane Barrage" },
@@ -435,32 +582,32 @@ local function check(opts)
     NRF.ImportRotationPresets("check")
     return opts.printed
 end
-local shaman = {[188196] = "Blitzschlag", [188389] = "Flammenschock", [51505] = "Lavaeruption",
+local shaman = {[188196] = "Blitzschlag", [470411] = "Flammenschock", [51505] = "Lavaeruption",
     [117014] = "Elementarschlag", [8042] = "Erdschock", [191634] = "Sturmhüter", [61295] = "Springflut",
     [108280] = "Totem der Heilungsflut", [77472] = "Welle der Heilung", [8004] = "Heilende Woge",
     [1064] = "Kettenheilung", [444995] = "Wogendes Totem"}
 local function elemental(known, level, levels)
     return {class = "SHAMAN", className = "Schamane", spec = 262, specName = "Elementar", names = shaman,
-        known = known, level = level, levels = levels}
+        known = known, level = level, levels = levels, bookByID = known[5] and {[191634] = {name = "Sturmhüter"}} or nil}
 end
 local all = {"Blitzschlag", "Flammenschock", "Lavaeruption", "Elementarschlag", "Sturmhüter"}
 local text = check(elemental(all, 80))
 assert(text == "NRFRotation Elementar: alle Zauber bekannt.", text)
-text = check(elemental({"Blitzschlag"}, 5, {[188389] = 3, [51505] = 11, [117014] = 0, [8042] = 12}))
+text = check(elemental({"Blitzschlag"}, 5, {[470411] = 3, [51505] = 11, [117014] = 0, [8042] = 12}))
 assert(text:find("nicht gelernt (Talent oder Lehrer): ", 1, true), text)
-assert(text:find("Flammenschock(188389)", 1, true) < text:find("kommt später: ", 1, true), text)
+assert(text:find("Flammenschock(470411)", 1, true) < text:find("kommt später: ", 1, true), text)
 assert(text:find("Lavaeruption(51505) ab Stufe 11", 1, true) > text:find("kommt später: ", 1, true), text)
 assert(not text:find("Springflut", 1, true) and not text:find("Heilungsflut", 1, true), text)
-text = check(elemental({"Blitzschlag"}, 1, {[188389] = 3, [51505] = 11, [117014] = 20, [8042] = 12, [191634] = 40}))
+text = check(elemental({"Blitzschlag"}, 1, {[470411] = 3, [51505] = 11, [117014] = 20, [8042] = 12, [191634] = 40}))
 assert(text:find("alle bisher erlernbaren Zauber bekannt.", 1, true), text)
 -- The healer specialization still reports its own healing spells, each only once.
 text = check({class = "SHAMAN", className = "Schamane", spec = 264, specName = "Wiederherstellung", names = shaman,
     known = {"Blitzschlag", "Flammenschock", "Lavaeruption", "Wogendes Totem"}, level = 80})
-assert(text:find("Springflut(61295)", 1, true) and text:find("Totem der Heilungsflut(108280)", 1, true), text)
+assert(text:find("Springflut(61295)", 1, true) and not text:find("Totem der Heilungsflut(108280)", 1, true), text)
 -- An id the client does not know at all stays a real error.
 text = check({class = "SHAMAN", className = "Schamane", spec = 262, specName = "Elementar",
     names = {[188196] = "Blitzschlag"}, known = {"Blitzschlag"}, level = 1})
-assert(text:find("unbekannte Zauber-ID: ", 1, true) and text:find("?(188389)", 1, true), text)
+assert(text:find("unbekannte Zauber-ID: ", 1, true) and text:find("?(470411)", 1, true), text)
 
 -- Frost blocks: channel guard first, unknown spells dropped, weights kept.
 do
@@ -469,7 +616,8 @@ do
     local _, stored = load("Retail", {class = "MAGE", className = "Magier", spec = 64, specName = "Frost",
         names = names, known = {"Frostfeuerblitz", "Flurry", "Eislanze", "Gefrorene Kugel", "Froststrahl"}})
     local steps = stored[1].steps
-    assert(#steps == 5 and steps[1].repeats == 3 and steps[3].repeats == 2 and steps[4].repeats == 2)
+    -- Retail tries Ice Lance once: a second proc is uncertain.
+    assert(#steps == 5 and steps[1].repeats == 3 and (steps[3].repeats or 1) == (RETAIL and 1 or 2) and steps[4].repeats == 2)
     assert(steps[1].macro == "/stopmacro [channeling:Froststrahl]\n/cast Frostfeuerblitz", steps[1].macro)
     do
         -- With the base spell known the blocks cast it by its base name.
@@ -533,17 +681,27 @@ do
         ground = function() end}}
     local _, stored = load("Retail", opts)
     local assisted, record = 0, stored[1]
-    for _, step in ipairs(record.steps) do
+    if RETAIL then
+        -- The assistant is a step of its own; every block ends in Mind Flay as its own reserve.
+        assert(#record.steps == 9, #record.steps)
+        assert(record.steps[9].macro == "/cast [harm,nodead,nochanneling] Assistent")
+        for i = 1, 8 do
+            local macro = record.steps[i].macro
+            assert(#macro <= 255 and not macro:find("Assistent", 1, true) and macro:find("\n/cast Flay$"), macro)
+            assert(macro:find("/stopmacro [channeling:Flay][channeling:Torrent]", 1, true), macro)
+        end
+    end
+    for _, step in ipairs(RETAIL and {} or record.steps) do
         assert(step.macro:find("/cast [harm] Assistent", 1, true) and #step.macro <= 255)
         assert(step.macro:find("/stopmacro [channeling:Flay][channeling:Torrent]", 1, true))
         if step.macro:match("\n/cast %[harm%] Assistent") == "\n/cast [harm] Assistent" and step.name == "Assistent" then
             assisted = assisted + 1
         end
     end
-    assert(#record.steps == 8 and assisted >= 3, #record.steps .. " " .. assisted)
+    assert(RETAIL or #record.steps == 8 and assisted >= 3, #record.steps .. " " .. assisted)
 end
 -- Forever keeps single-spell steps even when the block helpers exist (they are loaded in both clients).
-do
+if not RETAIL then
     local names = {[133] = "Feuerball", [2136] = "Feuerschlag", [11366] = "Pyroblast"}
     local opts = {class = "MAGE", className = "Magier", names = names, known = {"Feuerball", "Feuerschlag"},
         assistant = true, trees = {{"Feuer", 10}, {"Frost", 0}, {"Arkan", 0}},
@@ -580,26 +738,42 @@ do
         return Compiler.Compile(record, options)
     end
     -- Forever: Arms only, and only an active spellbook entry. Defer changes in combat.
-    do
+    if not RETAIL then
         local opts = {class = "WARRIOR", className = "Warrior", trees = {{"Arms", 16}, {"Fury", 0}, {"Prot", 0}},
             names = {[78]="Strike", [1310222]="Spearing Strike", [2687]="Bloodrage"},
             known = {"Strike", "Bloodrage"}, talents = {[1310222]=true}}
         local _, records, synced = load("Forever", opts)
         local d = records[1]
-        assert(#d.steps == 2 and d.steps[2].name == "Bloodrage")
+        assert(#d.steps == 1 and d.steps[1].name == "Strike", "health costs stay manual")
         opts.known[3], opts.inCombat = "Spearing Strike", true
         opts.fire(nil, "SPELLS_CHANGED")
-        assert(synced() == 1 and #d.steps == 2)
+        assert(synced() == 1 and #d.steps == 1)
         opts.inCombat = false
         opts.fire(nil, "PLAYER_REGEN_ENABLED")
-        assert(synced() == 2 and #d.steps == 3 and d.steps[2].name == "Spearing Strike" and d.steps[3].name == "Bloodrage")
+        assert(synced() == 2 and #d.steps == 1 and d.priority[1] == 1310222)
+        local plan=assert(compile(d,{game={spellName=function(id) return opts.names[id] end}}))
+        assert(plan.body:find("/cast Spearing Strike\n/click ",1,true) and plan.runner.spells[1]=="Strike")
         opts.bookByID = {[1310222]=false}
         opts.fire(nil, "PLAYER_TALENT_UPDATE")
-        assert(#d.steps == 2 and d.steps[2].name == "Bloodrage")
+        assert(#d.steps == 1 and d.steps[1].name == "Strike" and not d.priority)
+    end
+
+    if not RETAIL then
+        local opts={class="ROGUE", primary=3, names={[16511]="Hemorrhage",[1752]="Sinister Strike",
+            [5171]="Slice",[1943]="Rupture",[1316709]="Death Mark",[2098]="Eviscerate"},
+            known={"Sinister Strike","Eviscerate","Slice","Rupture","Hemorrhage","Death Mark"}}
+        local _, records=load("Forever",opts)
+        local steps=records[1].steps
+        assert(steps[3].name=="Hemorrhage" and steps[4].name=="Rupture")
+        assert(steps[5].repeats==2 and steps[6].name=="Death Mark")
+        opts.known[6],opts.known[5]=nil,nil
+        opts.fire(nil,"PLAYER_TALENT_UPDATE")
+        steps=records[1].steps
+        assert(steps[3].name=="Sinister Strike" and steps[4].name=="Rupture" and steps[6].name=="Eviscerate")
     end
 
     -- Penance is dual-use. No tooltip or helpful classification is needed by the linked heal.
-    do
+    if not RETAIL then
         local ranks = {402174, 1240720, 1240721, 1316995}
         local spells = {[17]="Shield", [2052]="Heal", [585]="Smite", [589]="Pain"}
         for _, id in ipairs(ranks) do spells[id] = "Penance" end
@@ -621,6 +795,10 @@ do
             assert(not dmg.friendlyOnly and not dmg.runner.mouseovers[1])
             assert(dmg.body:find("/castsequence [nochanneling] ", 1, true) and dmg.body:find("/click [nochanneling] ", 1, true))
         end
+        spells[14914],opts.known[6]="Holy Fire","Holy Fire"
+        opts.fire(nil,"LEARNED_SPELL_IN_TAB")
+        assert(d.steps[2].name=="Holy Fire" and d.steps[3].name=="Penance" and d.steps[4].name=="Smite")
+        opts.known[6]=nil
         -- A detached copy must not inherit the linked template's channel or target preferences.
         local edited = {key = h.key, preset = "heal", presetCustom = true, steps = h.steps, resetMode = "combat"}
         local custom = assert(compile(edited))
@@ -644,7 +822,7 @@ do
     end
 
     -- Same key at all ranges. The client decides which attempts can fire.
-    do
+    if not RETAIL then
         local spells = {[75]="Auto Shot", [1130]="Hunter's Mark", [1978]="Serpent Sting",
             [3044]="Arcane Shot", [2643]="Multi-Shot", [2973]="Raptor Strike",
             [1495]="Mongoose Bite", [19306]="Counterattack", [1317257]="Strider Kick", [2974]="Wing Clip"}
@@ -666,6 +844,19 @@ do
         local plan=check(record)
         assert(record.key==key and plan.runner.count==1 and plan.runner.spells[1]=="Arcane Shot")
         assert(plan.body:find("/cast !Raptor Strike",1,true) and #record.priority==1)
+        -- Simulated ranges from 1.60.1.71542. WoW alone decides whether an attempt succeeds.
+        local function attempts(p, yards)
+            local possible = {}
+            for line in p.body:gmatch("[^\n]+") do
+                if yards<=5 and line=="/cast !Raptor Strike" then possible[#possible+1]=2973 end
+                if yards>=8 and yards<=35 and line:find("/click ",1,true)
+                    and p.runner.spells[1]=="Arcane Shot" then possible[#possible+1]=3044 end
+            end
+            return table.concat(possible,",")
+        end
+        assert(attempts(plan,25)=="3044" and attempts(plan,8)=="3044")
+        assert(attempts(plan,7)=="" and attempts(plan,5)=="2973" and attempts(plan,2)=="2973")
+        assert(attempts(plan,25)=="3044" and attempts(plan,36)=="")
         local before=synced()
         opts.inCombat=true
         opts.known[4]="Mongoose Bite"
@@ -679,7 +870,12 @@ do
         assert(record.priority[3]==19306)
         opts.known[6]="Strider Kick"
         opts.fire(nil,"PLAYER_TALENT_UPDATE")
-        assert(record.priority[4]==1317257 and record.key==key)
+        assert(not record.priority[4] and record.key==key)
+        spells[1293241]="Summon Hawk"
+        opts.primary, opts.known[7]=1,"Summon Hawk"
+        opts.fire(nil,"PLAYER_TALENT_UPDATE")
+        assert(check(record).runner.spells[1]=="Summon Hawk" and check(record).runner.count==1)
+        opts.primary, opts.known[7]=nil,nil
         opts.known[5]=nil
         opts.known[6]=nil
         opts.fire(nil,"PLAYER_TALENT_UPDATE")
@@ -697,18 +893,25 @@ do
                 known={"Hunter's Mark","Serpent Sting","Arcane Shot","Multi-Shot","Raptor Strike",
                     "Mongoose Bite","Counterattack","Strider Kick","Wing Clip"}})
             local p=check(list[1])
-            assert(p.runner.count==2 and p.runner.spells[1]=="Arcane Shot" and p.runner.spells[2]=="Multi-Shot")
+            assert(p.runner.count==1 and p.runner.spells[1]=="Arcane Shot" and not p.body:find("Multi-Shot",1,true))
             assert(p.body:find("Hunter's Mark, Serpent Sting, null",1,true))
-            for _,name in ipairs({"!Raptor Strike","Mongoose Bite","Counterattack","Strider Kick"}) do
+            for _,name in ipairs({"!Raptor Strike","Mongoose Bite","Counterattack"}) do
                 local _,last=p.body:find("/cast "..name,1,true)
                 assert(last and not p.body:find(name,last+1,true), p.body)
             end
             local de = {[75]="Automatischer Schuss",[2973]="Raptorstoß",[1495]="Mungobiss",
-                [19306]="Gegenangriff",[1317257]="Schreitertritt"}
+                [19306]="Gegenangriff",[1317257]="Streichertritt"}
             list[1].steps[1].name="Mal des Jägers"
             list[1].steps[2].name="Schlangenbiss"
             local german=assert(compile(list[1], {game={spellName=function(id) return de[id] end}}))
-            assert(#german.body<=255 and german.body:find("Schreitertritt",1,true),german.body)
+            assert(#german.body<=255 and not german.body:find("Streichertritt",1,true),german.body)
+            local ru = {[75]="Автоматическая стрельба",[2973]="Удар ящера",[1495]="Укус мангуста",
+                [19306]="Контратака",[1317257]="Удар долгонога"}
+            list[1].steps[1].name="Метка охотника"
+            list[1].steps[2].name="Укус змеи"
+            local russian=assert(compile(list[1], {game={spellName=function(id) return ru[id] end}}))
+            assert(not russian.body:find(ru[1317257],1,true),russian.body)
+            assert(#russian.body:gsub("[\128-\191]", "")<=255)
         end
     end
 

@@ -31,7 +31,7 @@ local env = setmetatable({
     TalkingHeadFrame = {UnregisterEvent = function() end},
 }, {__index = _G})
 local loader
-local nrf = {Register = function(_, _, load) loader = load end, AuroraMenu = function(style) return style end}
+local nrf = {Register = function(_, _, load) loader = load end, AuroraMenu = function(style) return style end, LookMenu = function(style) return style end}
 local chunk = setfenv and setfenv(assert(loadfile("Retail/Modules/TalkingHead.lua")), env)
     or assert(loadfile("Retail/Modules/TalkingHead.lua", "t", env))
 chunk("NoRushFlow", nrf)

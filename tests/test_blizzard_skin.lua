@@ -141,3 +141,70 @@ do
     assert(faded, "side tab bevel is hidden")
 end
 print("blizzard skin smoke test pass")
+-- zentrale #52: themed quest parchment, Adventure Guide tutorials, dungeon invitation.
+do
+    local function fontString(r, g, b)
+        local s = mock("fs", {color = {r, g, b, 1}})
+        s.IsObjectType = function(_, kind) return kind == "FontString" end
+        s.GetTextColor = function(self) return unpack(self.color) end
+        s.SetTextColor = function(self, ...) self.color = {...} end
+        return s
+    end
+    local function art(atlas)
+        local t = mock("art", {width = 300, atlas = atlas, alpha = 1})
+        t.IsObjectType = function(_, kind) return kind == "Texture" end
+        t.GetAtlas = function(self) return self.atlas end
+        t.GetHeight = function() return 400 end
+        t.GetDrawLayer = function() return "BACKGROUND", 0 end
+        t.GetParent = function() return mock("parent") end
+        t.SetAlpha = function(self, value) self.alpha = value end
+        t.SetVertexColor = function(self, ...) self.tint = {...} end
+        return t
+    end
+    local seal = art(nil)
+    env.QuestFrame = mock("QuestFrame", {children = {}, GetRegions = function() return seal end})
+    UI.BlizzardSkin.Apply()
+    assert(seal.alpha == 1, "a texture without a picture stays untouched")
+    seal.atlas = "QuestBG-Primal"
+    env.QuestFrame.scripts.OnShow(env.QuestFrame)
+    assert(seal.alpha == 0, "the parchment of a themed quest is faded once it has its picture")
+
+    local page = {Header = fontString(.28, .02, .02), Description = fontString(.28, .02, .02), Divider = art("divider")}
+    local start = mock("Start", {types = {Button = true}, Left = art("l"), Center = art("c"), Right = art("r")})
+    local tab = mock(nil, {types = {Button = true}, Left = art("l"), Middle = art("m"), Right = art("r"), LeftActive = art("la")})
+    page = mock("Contents", {Header = page.Header, Description = page.Description, Divider = page.Divider, children = {start}})
+    env.EncounterJournal = mock("EncounterJournal", {children = {page, tab}, Tabs = {tab}, selectedTab = 7, TutorialsFrame = mock("Tutorials", {Contents = page})})
+    tab.GetID = function() return 7 end
+    local style, marked = NRF.AuroraMenu(base), nil
+    local select = style.Select
+    style.Select = function(button, on) if button == tab then marked = on end end
+    UI.BlizzardSkin.Apply()
+    env.EncounterJournal.scripts.OnShow(env.EncounterJournal)
+    style.Select = select
+    assert(marked == true, "the open page is marked on its tab")
+    for _, key in ipairs({"Header", "Description"}) do
+        local c = page[key].color
+        assert(.299 * c[1] + .587 * c[2] + .114 * c[3] > .5, "tutorial " .. key .. " is readable on dark")
+    end
+    assert(start.Left.alpha == 0 and start.Center.alpha == 0 and start.Right.alpha == 0, "red art of the start button")
+    assert(tab.Left.alpha == 0 and tab.LeftActive.alpha == 0, "tab art without a name")
+
+    local clicks = 0
+    local function click() clicks = clicks + 1 end
+    local enter = mock("LFGDungeonReadyDialogEnterDungeonButton", {types = {Button = true}, Left = art("l"), Middle = art("m"), Right = art("r")})
+    local minus = mock("LFGDungeonReadyDialogCloseButton", {types = {Button = true}})
+    enter.SetScript, minus.SetScript = click, click
+    env.LFGDungeonReadyDialogCloseButton = minus
+    env.LFGDungeonReadyDialog = mock("LFGDungeonReadyDialog", {children = {enter, minus}, background = art("dungeon"), bottomArt = art("line")})
+    local closed
+    local style = NRF.AuroraMenu(base)
+    local own = style.Close
+    style.Close = function(button) if button == minus then closed = true end return button end
+    UI.BlizzardSkin.Apply()
+    env.LFGDungeonReadyDialog.scripts.OnShow(env.LFGDungeonReadyDialog)
+    style.Close = own
+    assert(enter.Left.alpha == 0, "invitation button is not skinned")
+    assert(env.LFGDungeonReadyDialog.background.alpha == 1 and env.LFGDungeonReadyDialog.background.tint, "the dungeon picture stays")
+    assert(not closed and clicks == 0, "hiding is not closing, no click handler is touched")
+end
+print("blizzard skin: quest theme, tutorials, invitation ok")

@@ -11,6 +11,7 @@ TOC = f"{ADDON}.toc"
 # The bundled font and its licence; named one by one so local fonts never ship.
 FONT_FILES = (
     Path("Shared/Media/Inter-SemiBold.ttf"), Path("Shared/Media/OFL-Inter.txt"),
+    Path("Forever/Media/OpenSans-Semibold.ttf"), Path("Forever/Media/LICENSE-OpenSans.txt"),
     Path("Retail/Media/FiraSansCondensed-Medium.ttf"), Path("Retail/Media/OFL-FiraSansCondensed.txt"),
 )
 

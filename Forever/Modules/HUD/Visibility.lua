@@ -148,6 +148,8 @@ local function over(frame)
 end
 
 local function interacting()
+    -- Keep the actual slots visible between calibration, preview and confirmation.
+    if Project.TartarusOpen and Project.TartarusOpen() then return true end
     for _, frame in ipairs(UI.cooldownFrames or {}) do if over(frame) then return true end end
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
     if not UI.Public(focus) then return true end
@@ -211,12 +213,13 @@ end
 -- Keep the three linked rows readable but subdued even on a pull. Quiet
 -- mode fades from this level and restores it when the bars wake up.
 local dockOpacity = {}
+local DOCKED = UI.Style and UI.Style.look and .48 or .25
 local function applyDockAlpha(frame)
     local alpha = frame:GetAlpha()
     if not UI.Public(alpha) or type(alpha)~="number" or changed[frame] then return end
     local previous = dockOpacity[frame]
     if not previous or math.abs(alpha-previous.dim)>.005 then
-        previous = {original=alpha,dim=math.min(.25,alpha)}
+        previous = {original=alpha,dim=math.min(DOCKED,alpha)}
         dockOpacity[frame] = previous
     end
     if alpha~=previous.dim then frame:SetAlpha(previous.dim) end

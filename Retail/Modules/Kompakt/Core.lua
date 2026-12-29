@@ -13,9 +13,10 @@ K.active = true
 local de = GetLocale() == "deDE"
 local function tr(german, english) return de and german or NRF.Inline(german, english) end
 
--- One place for the colours: the preset always uses the Aurora Gold palette (independent of the saved
--- colour variant, which stays as saved and is used again with the preset off).
-K.pal = Model.Palette(NRF.AuroraColors and NRF.AuroraColors("gold") or nil)
+-- Use the same surface and text roles as all Retail windows.
+local theme = NRF.Mondstahl
+local palette = theme and theme.Colors() or NRF.AuroraColors and NRF.AuroraColors("gold")
+K.pal = Model.Palette(palette)
 function K.Pal() return K.pal end
 
 -- Size of a kind of text ("name", "value", "cast", "key" ...), derived from the base size.
@@ -23,7 +24,7 @@ function K.Size(kind)
     return Model.Size(uiDB, kind)
 end
 
-local FIRA = "Interface\\AddOns\\NoRushFlow\\Retail\\Media\\FiraSansCondensed-Medium.ttf"
+local FIRA = Model.FONT_FILE
 local firaChecked, firaOK
 -- A missing font file must leave every text as it is.
 local function firaAvailable()
@@ -117,23 +118,10 @@ end
 if K.active then
     local file = K.FontFile()
     if file then Style.SetFontFile(file) end
-    local function paint(key, color, alpha)
-        local target = Style.Color[key]
-        if type(target) == "table" then
-            target[1], target[2], target[3], target[4] = color[1], color[2], color[3], alpha or color[4] or 1
-        end
-    end
-    paint("background", {.030, .034, .043}, .92)
-    paint("header", {.052, .058, .072}, .96)
-    paint("inset", {.016, .018, .024}, .92)
-    paint("button", {.075, .083, .100}, .96)
-    paint("pushed", {.040, .045, .056}, .96)
-    paint("border", K.pal.rim)
-    paint("bronze", K.pal.rim)
-    paint("selected", K.pal.accent)
-    paint("info", K.pal.channel)
-    paint("text", K.pal.ink)
-    paint("muted", K.pal.muted)
+    if theme then theme.Attach(Style) end
+    -- The Forever look (zentrale #52): only modules that ask for UI.LookStyle draw with it.
+    UI.LookStyle = theme and NRF.RetailLook and NRF.RetailLook(Style) or nil
+    if UI.LookStyle then UI.AXIS = 20 end -- left edge shared by micro menu and quest tracker
 end
 
 local function message(text)
@@ -162,6 +150,26 @@ local function minimapInset()
 end
 
 local function layoutSpec()
+    local arrangement = UI.LookStyle and NRF.LookLayout
+    if arrangement then
+        -- The Forever arrangement. Bars 1 to 4 come from the shipped layout, the rest from the own layout that is active now.
+        return {
+            name = arrangement.NAME,
+            match = function(name) return name == arrangement.NAME end,
+            slot = arrangement.Slot,
+            template = function()
+                local base = UI.GetEditLayoutTemplate and UI.GetEditLayoutTemplate()
+                return base and Model.KompaktLayout(base, UI.GetEditLayoutKind and UI.GetEditLayoutKind())
+            end,
+            build = function(current, shipped, manager)
+                local name = current.layoutName
+                local own = name == arrangement.NAME or name == arrangement.OLD_NAME or Model.IsLegacyLayout(name)
+                return arrangement.Build(current, shipped, own, function(record)
+                    return manager.GetRegisteredSystemFrame and manager:GetRegisteredSystemFrame(record.system, record.systemIndex)
+                end)
+            end,
+        }
+    end
     return {
         name = Model.LAYOUT_NAME,
         match = function(name) return name == Model.LAYOUT_NAME end,
@@ -173,31 +181,8 @@ local function layoutSpec()
     }
 end
 
-local function reload()
-    if ReloadUI then ReloadUI() end
-end
-
--- ReloadUI needs a click: the layout is selected from a timer (after the import), and a reload from
--- there would be blocked. So the last step is a button of its own.
-local function askReload()
-    StaticPopupDialogs.NORUSHFLOW_KOMPAKT_RELOAD = {
-        text = tr("Das Layout „NoRushFlow“ ist bereit. Zum Anwenden die UI neu laden.",
-            "The layout \"NoRushFlow\" is ready. Reload the UI to apply it."),
-        button1 = tr("UI neu laden", "Reload UI"),
-        button2 = tr("Später", "Later"),
-        OnAccept = function()
-            if InCombatLockdown() then return end
-            reload()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = false,
-    }
-    StaticPopup_Show("NORUSHFLOW_KOMPAKT_RELOAD")
-end
-
--- Builds (or rebuilds) the layout "NoRushFlow" from the shipped string and selects it; a button then
--- reloads the UI (ReloadUI needs a click). `failed` is called when nothing was changed (combat, unsupported
+-- Builds (or rebuilds) the layout "NoRushFlow" from the shipped string and selects it; then the
+-- player gets one button that reloads (NRF.AskReload). `failed` is called when nothing was changed (combat, unsupported
 -- screen, import error). Used by the setup and by `/nrf ui kompakt on` ("rebuild the layout").
 function K.Apply(_, failed)
     failed = failed or function() end
@@ -210,12 +195,59 @@ function K.Apply(_, failed)
         -- Unknown screen: the UI still works, only the Blizzard bars keep their current places.
         message(tr("Für diese Bildschirmauflösung gibt es kein Kompakt-Layout. Die UI wird ohne eigenes Layout geladen.",
             "There is no compact layout for this screen resolution. The UI loads without its own layout."))
-        return askReload()
+        return NRF.AskReload()
     end
-    if not UI.EnableEditLayout(spec) then return failed() end
-    UI.CompleteEditLayoutSetup(function() askReload() end)
+    local function apply(approval)
+        local ready, target = UI.EnableEditLayout(spec, approval)
+        if target then
+            StaticPopupDialogs.NORUSHFLOW_REPLACE_LAYOUT = {
+                text = tr("Das Layout „NoRushFlow“ neu aufbauen? Eigene Änderungen daran werden ersetzt, andere Layouts bleiben.",
+                    "Rebuild the layout \"NoRushFlow\"? Your own changes to it are replaced, other layouts stay."),
+                button1 = UI.L["Übernehmen"], button2 = tr("Abbrechen", "Cancel"),
+                OnAccept = function() apply(target) end,
+                timeout = 0, whileDead = true, hideOnEscape = true,
+            }
+            NRF.ShowDialog("NORUSHFLOW_REPLACE_LAYOUT")
+        elseif ready then
+            UI.CompleteEditLayoutSetup(NRF.AskReload)
+        else
+            failed()
+        end
+    end
+    apply()
 end
 K.LayoutSpec = layoutSpec
+
+-- The Forever arrangement is offered once per login while it does not exist yet. Nothing changes without the click, and the
+-- setup names what it replaces (zentrale #52, #77).
+function K.OfferArrangement()
+    local arrangement, exists = NRF.LookLayout, false
+    pcall(function()
+        for _, layout in ipairs(C_EditMode.GetLayouts().layouts) do
+            exists = exists or arrangement.Is(layout)
+        end
+    end)
+    if IsInInstance and IsInInstance() then return false end -- offered at the next login outside
+    if exists or not UI.GetEditLayoutKind() or (UI.welcome and UI.welcome:IsShown()) then return false end
+    StaticPopupDialogs.NORUSHFLOW_LOOK_LAYOUT = {
+        text = tr("Anordnung wie in WoW Forever einrichten? Das Layout „NoRushFlow“ wird dabei ersetzt, andere Layouts bleiben. Unitframes bleiben an ihrem Platz, Leiste 4 steht rechts.",
+            "Set up the arrangement of WoW Forever? This replaces the layout \"NoRushFlow\", other layouts stay. Unit frames stay in place, bar 4 stands on the right."),
+        button1 = tr("Einrichten", "Set up"),
+        button2 = tr("Später", "Later"),
+        OnAccept = function()
+            if InCombatLockdown() then
+                message(tr("Bitte nach dem Kampf erneut versuchen.", "Please try again after combat."))
+                return
+            end
+            if UI.EnableEditLayout(layoutSpec(), true) then UI.CompleteEditLayoutSetup(NRF.AskReload) end
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
+    NRF.ShowDialog("NORUSHFLOW_LOOK_LAYOUT")
+    return true
+end
 
 -- Preset on, but another Edit Mode layout is active (changed in Edit Mode, restored after a specialization
 -- change ...): the HUD then stands in places the active layout does not know, and Blizzard's own bar placing
@@ -228,6 +260,17 @@ if K.active then
         C_Timer.After(4, function()
             if InCombatLockdown() then return end
             local name = UI.ActiveEditLayoutName and UI.ActiveEditLayoutName()
+            if UI.LookStyle and NRF.LookLayout then
+                local layout = UI.ActiveEditLayout and UI.ActiveEditLayout()
+                if NRF.LookLayout.Is(layout) then
+                    if NRF.LookLayout.Swapped(layout) then
+                        message(tr("In diesem Layout sind die Leistenreihen noch vertauscht. /nrf setup ordnet sie.",
+                            "The action bar rows of this layout are still swapped. /nrf setup puts them in order."))
+                    end
+                    return
+                end
+                if (name == Model.LAYOUT_NAME or Model.IsLegacyLayout(name)) and K.OfferArrangement() then return end
+            end
             if type(name) == "string" and name ~= Model.LAYOUT_NAME and not Model.IsLegacyLayout(name) then
                 -- The layout exists: the question about loading it (UI.RestoreEditLayout) already comes.
                 if UI.KompaktLayoutOffered and UI.KompaktLayoutOffered() then return end
@@ -237,6 +280,11 @@ if K.active then
                 -- An old copy of the layout can still flag the minimap or right bars as "default position": Blizzard
                 -- then computes a scale from a space that is empty here ("Scale must be > 0").
                 local layout = UI.ActiveEditLayout()
+                if NRF.LookLayout and NRF.LookLayout.Is(layout) then -- "Design: bisher" with the arrangement of the look.
+                    message(tr("Das Layout passt nicht zum gewählten Design. /nrf setup richtet es passend ein.",
+                        "The layout does not fit the chosen design. /nrf setup arranges it to match."))
+                    return
+                end
                 if layout and #Model.StaleDefaults(layout.systems) > 0 then
                     message(tr("Das Layout „NoRushFlow“ ist veraltet (Minimap oder Leisten als Standard markiert, das löst „Scale must be > 0“ aus). Mit /nrf ui kompakt on wird es neu aufgebaut.",
                         "The layout \"NoRushFlow\" is outdated (minimap or bars flagged as default, which causes \"Scale must be > 0\"). /nrf ui kompakt on rebuilds it."))

@@ -75,7 +75,7 @@ local function createFriends()
         b.count:SetTextColor(unpack(color))
     end
     b:SetScript("OnEnter",function()
-        tint(style.Color.gold)
+        tint(style.Color.accent)
         if GameTooltip then
             GameTooltip:SetOwner(b,"ANCHOR_TOP")
             GameTooltip:SetText(FRIENDS or Project.Inline("Freunde","Friends"))
@@ -252,6 +252,42 @@ local function reset()
     if bubble then bubble:Hide() end
 end
 
+-- The input line in the Forever look: Blizzard's box fades, only a fine gold line under the text stays. Only regions are
+-- touched, nothing is written into the box: typed commands keep running untainted. The channel colours stay.
+local look, inputs = style.look, {}
+local function dressInput(box)
+    local name = box:GetName()
+    local size = 15*scale
+    if inputs[box] == size then return end
+    if not inputs[box] then
+        for _,part in ipairs({_G[name.."Left"] or false,_G[name.."Right"] or false,_G[name.."Mid"] or false,
+            box.focusLeft or false,box.focusRight or false,box.focusMid or false}) do
+            if part then UI.Foreign(part,function(t) t:SetAlpha(0) end) end
+        end
+        local foot = box:CreateTexture(nil,"BORDER")
+        foot:SetPoint("BOTTOMLEFT",12,5)
+        foot:SetPoint("BOTTOMRIGHT",-12,5)
+        foot:SetHeight(1)
+        foot:SetColorTexture(.843,.725,.494,.75)
+    end
+    inputs[box] = size
+    -- Without a ground the shadow carries the text over grass, snow and sand.
+    local function write(t)
+        style.Face(t,size)
+        t:SetShadowColor(0,0,0,1)
+        t:SetShadowOffset(1,-1)
+    end
+    write(box)
+    for _,key in ipairs({"header","headerSuffix","languageHeader","prompt","NewcomerHint"}) do
+        local text = box[key]
+        if text then UI.Foreign(text,write) end
+    end
+end
+local function dressInputs()
+    if not look or InCombatLockdown() then return end
+    for i=1,NUM_CHAT_WINDOWS or 10 do UI.Foreign(_G["ChatFrame"..i.."EditBox"],dressInput) end
+end
+
 local function apply(f)
     create(f)
     local open,typing=reading()
@@ -290,6 +326,7 @@ local function apply(f)
 end
 
 function UI.RefreshChat()
+    dressInputs()
     if settings.quietMode ~= false
         and not (EditModeManagerFrame and EditModeManagerFrame:IsShown())
         and UI.Foreign(_G.ChatFrame1,apply) then return end

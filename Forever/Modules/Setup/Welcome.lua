@@ -4,22 +4,18 @@ local _, _, config = ...
 local uiDB = config.account.ui
 local addonName, UI = ...
 local L = UI.L
-local Style = NRF.NativeMenu(UI.Style)
-local headerHeight = 34
-local minHeight, pickerBottom, logoWidth = 574, 242, 112
-local reloadReady, shownThisSession, manualSetup
+local manualSetup
+local function tr(german, english) return GetLocale() == "deDE" and german or NRF.Inline(german, english) end
 
 -- Bump when a development patch changes the layout without changing the TOC
 -- version. Client hotfix build numbers and ordinary reloads do not count.
-local layoutRevision = 1
+local layoutRevision = 4 -- 4: bars 1 to 3 on the left above the chat, bar 4 upright on the right edge (zentrale #52)
 local function setupKey()
     local patch = GetBuildInfo()
-    return table.concat({UI.VERSION, patch or "", layoutRevision}, "/")
+    return table.concat({UI.RELEASE, patch or "", layoutRevision}, "/")
 end
-local function acknowledge()
-    local character = UI.GetCharacterSettings()
-    character.welcomeVersion, character.welcomeSetup = UI.VERSION, setupKey()
-end
+-- Set up or asked once: from then on only `/nrf setup` opens the window.
+local function acknowledge() UI.GetCharacterSettings().welcomeVersion = UI.RELEASE end
 local function accountKey()
     return setupKey() .. "/" .. (NRF.Display.Kind(UI.GetDisplayInfo()) or "unknown")
 end
@@ -27,37 +23,21 @@ function UI.ReuseSetupLayout()
     return not manualSetup and uiDB.appliedLayout == accountKey()
 end
 
--- Commit only after the client confirms the layout. Store the last positions
--- separately from preferences, and never touch other characters' item bars.
+-- Only after the client confirmed the layout; LayoutBackup.lua has kept the positions. Other characters' item bars stay.
 function UI.CommitSetupPositions(reuse)
+    uiDB.layoutBackupOpen = nil -- complete: the next setup is one of its own
     if not reuse then
         local buddy = config.account.buddy or {}
         local bags, fire, map = config.account.bags, buddy.campfire, buddy.minimap
-        local backup = {}
-        if type(uiDB.positions) == "table" and next(uiDB.positions) then
-            backup.positions = uiDB.positions
-            uiDB.positions = {}
-        end
-        if type(bags) == "table" and (bags.rx or bags.ry) then
-            backup.bags = {rx=bags.rx, ry=bags.ry}
-            bags.rx, bags.ry = nil, nil
-        end
-        if type(fire) == "table" and (fire.x or fire.y) then
-            backup.campfire = {x=fire.x, y=fire.y}
-            fire.x, fire.y = nil, nil
-        end
-        if type(map) == "table" and map.angle and map.angle ~= 220 then
-            backup.minimapAngle, map.angle = map.angle, 220
-        end
-        if next(backup) then uiDB.positionBackup = backup end
+        uiDB.positions = {}
+        if type(bags) == "table" then bags.rx, bags.ry = nil, nil end
+        if type(fire) == "table" then fire.x, fire.y = nil, nil end
+        if type(map) == "table" and map.angle then map.angle = 220 end
         uiDB.appliedLayout = accountKey()
     end
     local buddy = config.character.buddy
     local bars = buddy and buddy.consumables
-    if type(bars) == "table" and (bars.food or bars.usable) then
-        buddy.consumablePositionBackup = {food=bars.food, usable=bars.usable}
-        bars.food, bars.usable = nil, nil
-    end
+    if type(bars) == "table" then bars.food, bars.usable = nil, nil end
     if NRF.ResetConsumableAnchors then NRF.ResetConsumableAnchors() end
     acknowledge()
 end
@@ -65,41 +45,6 @@ end
 -- Physical game-window dimensions and aspect ratio for layout selection (rules in Shared/Modules/Display.lua).
 function UI.GetDisplayInfo() return NRF.Display.Read(GetPhysicalScreenSize) end
 function UI.IsSupportedDisplay(display) return NRF.Display.IsSupported(display) end
-
-local function updateDescription()
-    local panel = UI.welcome
-    local spacing = Style.Spacing
-    local description = panel.description
-    description:ClearAllPoints()
-    if reloadReady then
-        panel.warning:Hide()
-        description:SetPoint("TOPLEFT", panel, "TOPLEFT", spacing.panel, -headerHeight - spacing.gap)
-        description:SetText(L["Layout eingerichtet. Zum Abschließen die UI neu laden oder /reload eingeben."])
-        return
-    end
-    panel.warning:Show()
-    description:SetPoint("TOPLEFT", panel.warning, "BOTTOMLEFT", 0, -spacing.gap)
-    -- The template follows the detected screen automatically; only an unsupported screen is mentioned.
-    local note = UI.IsSupportedDisplay(UI.GetDisplayInfo()) and ""
-        or L["\n\nDiese Bildschirmauflösung wird nicht unterstützt. Das Layout bleibt unverändert."]
-    local function tr(de,en) return GetLocale()=="deDE" and de or NRF.Inline(de,en) end
-    local reuse = UI.ReuseSetupLayout()
-    local text
-    if reuse then
-        panel.warning:SetText(tr("Layout für diesen Charakter übernehmen", "Use layout for this character"))
-        text = tr("Das Konto ist bereits eingerichtet. Essen und Verbrauchsgüter werden für diesen Charakter wieder unter dem Spielerrahmen angeordnet.",
-            "The account layout is ready. Food and consumables will return below this character's player frame.")
-    else
-        panel.warning:SetText(L["Vorsicht: Layout wird überschrieben!"])
-        text = tr("Das Setup ersetzt das NoRushFlow-Layout. Es sichert die gemeinsamen Positionen und beide Verbrauchsleisten dieses Charakters und setzt sie zurück. Andere Layouts bleiben erhalten.",
-            "Setup replaces the NoRushFlow layout. It backs up and resets shared positions and both consumable bars for this character. Other layouts are preserved.")
-    end
-    description:SetText("Version " .. UI.VERSION .. "\n\n" .. text .. "\n\n" .. L["Bitte Bearbeitungsmodus schließen"] .. note)
-    -- Longer translations need more room for the text above the options.
-    local top = headerHeight + 2 * spacing.gap + math.max(22, panel.warning:GetStringHeight())
-    local reserved = pickerBottom + 68 + logoWidth / 2 + 28
-    panel:SetHeight(math.max(minHeight, math.ceil(top + description:GetStringHeight() + reserved)))
-end
 
 -- Interface CVars from the reference character, in menu order: quality presets come before
 -- their individual options. Generated with tools/nrfexport.py --client forever.
@@ -471,13 +416,14 @@ local preset = {
     {"nameplateShowEnemies", "1"},
     {"nameplateShowEnemyMinions", "0"},
     {"nameplateShowEnemyMinus", "1"},
-    {"nameplateShowFriendlyPlayers", "1"},
-    {"nameplateShowFriendlyPlayerMinions", "0"},
+    {"nameplateShowFriendlyPlayers", "1"}, -- with the next two: only the name in the class colour (zentrale #52)
     {"nameplateShowOnlyNameForFriendlyPlayerUnits", "1"},
     {"nameplateUseClassColorForFriendlyPlayerUnitNames", "1"},
+    {"nameplateShowFriendlyPlayerMinions", "0"},
     {"nameplateShowFriendlyNpcs", "0"},
     {"nameplateShowOffscreen", "0"},
     {"nameplateSize", "3"},
+    {"nameplateStackingTypes", "AA"}, -- only enemy plates stack: version byte, then the bits (enemy 1, friendly 2) + 0x40
     {"nameplateAuraScale", "1"},
     {"nameplateStyle", "0"},
     {"nameplateDebuffPadding", "0"},
@@ -582,13 +528,6 @@ local preset = {
     {"showQuestLevel", "1"},
 }
 
-local function skipPreset()
-    local character = UI.GetCharacterSettings()
-    if character.norushflowPreset == nil then
-        character.norushflowPreset = false
-    end
-end
-
 -- WoW reports numbers in its own format (0.650000); compare those numerically.
 local function matches(current, wanted)
     if current == wanted then return true end
@@ -597,18 +536,13 @@ local function matches(current, wanted)
     return actual == expected or (expected % 1 ~= 0 and math.abs(actual - expected) < 0.000001)
 end
 
+-- Returns how many options have the wanted value now, and how many there are.
 local function applyPreset()
-    if InCombatLockdown() then
-        UI.Message(L["Bitte nach dem Kampf erneut versuchen."])
-        return
-    end
-
     local get = C_CVar and C_CVar.GetCVar or GetCVar
     local set = C_CVar and C_CVar.SetCVar or SetCVar
-    local applied, total = 0, 0
+    local applied = 0
     for _, entry in ipairs(preset) do
-        local name, wanted = entry[1], entry[2]
-        total = total + 1
+        local name, wanted = entry[1], NRF.PresetValue(uiDB, entry[1], entry[2])
         local ok, confirmed = pcall(function()
             local current = get(name)
             if not UI.Public(current) or type(current) ~= "string" then return false end
@@ -619,178 +553,58 @@ local function applyPreset()
         end)
         if ok and confirmed then applied = applied + 1 end
     end
-
-    UI.GetCharacterSettings().norushflowPreset = applied > 0
-    if applied == total then
-        UI.welcome.presetButton:Hide()
-        UI.Message(L["Norushflow-Preset übernommen."])
-    else
-        UI.Message(L["Norushflow-Preset: %d von %d Optionen übernommen. Erneut über das Setup versuchen."]:format(applied, total))
-    end
+    return applied, #preset
 end
 
-local function confirmPreset()
-    if InCombatLockdown() then
-        UI.Message(L["Bitte nach dem Kampf erneut versuchen."])
-        return
-    end
-    StaticPopupDialogs["NRF_NORUSHFLOW_PRESET"] = {
-        text = L["Dieses Setup aktiviert die zusätzlichen Aktionsleisten, ersetzt das Layout NoRushFlow und übernimmt das Norushflow-Preset. Dabei werden ausgewählte WoW-Optionen überschrieben. Manche Änderungen können auch andere Charaktere betreffen. Möchtest du fortfahren?"],
-        button1 = L["Übernehmen"],
-        button2 = L["Abbrechen"],
-        OnAccept = function() UI.RunSetup(applyPreset) end,
-        OnCancel = function()
-            skipPreset()
-            UI.welcome.presetButton:Hide()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
-    StaticPopup_Show("NRF_NORUSHFLOW_PRESET")
-end
-
--- Long translations must not run past the window edge: buttons grow with their text up to a limit,
--- checkbox labels wrap inside the available width.
-local function fitButton(button, minWidth, maxWidth)
-    local label = button.GetFontString and button:GetFontString()
-    if label and button.nrfBaseSize and label.GetFont then
-        local face, _, flags = label:GetFont()
-        if face then label:SetFont(face, button.nrfBaseSize, flags) end
-    end
-    local width = label and label:GetStringWidth() or 0
-    button:SetWidth(math.max(minWidth, math.min(maxWidth, math.ceil(width) + 28)))
-    if button.NRFFitLabel then button:NRFFitLabel() end
-end
-
-local function wrapCheck(check, panel, width)
-    local label = check.Text
-    if not (label and label.SetWidth) then return end
-    local textWidth = math.min(width, math.ceil(label:GetStringWidth()) + 4)
-    check:SetPoint("BOTTOM", panel, "BOTTOM", -(textWidth+4)/2, 118)
-    label:SetWidth(textWidth)
-    label:SetJustifyH("CENTER")
-    label:SetWordWrap(true)
-end
-
-function UI.ShowWelcome(force)
-    local db = uiDB
-    if not db then return end
+-- What Forever adds to the guided setup (Shared/Modules/SetupSteps.lua).
+local client = {style = NRF.NativeMenu(UI.Style), title = L["NoRushFlow einrichten"], acknowledge = acknowledge}
+function client.store()
     local character = UI.GetCharacterSettings()
-    if not force and (shownThisSession or character.welcomeSetup == setupKey() or db.enabled == false) then return end
-    if InCombatLockdown() then return end
-    manualSetup = force == true
-    if not UI.welcome then
-        local spacing = Style.Spacing
-        local width = 510
-        local panel = CreateFrame("Frame", nil, UIParent)
-        panel:SetSize(width, minHeight)
-        panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        panel:SetFrameStrata("DIALOG")
-        panel:EnableMouse(true)
-        panel:SetClampedToScreen(true)
-        Style.Window(panel, headerHeight)
-        local title = Style.Text(panel, "heading", Style.Color.gold, "OUTLINE")
-        title:SetPoint("TOP", panel, "TOP", 0, -spacing.gap)
-        title:SetJustifyH("CENTER")
-        panel.framePicker = NRF.BuildForeverFramePicker(panel,Style,width-2*spacing.panel,true)
-        panel.framePicker:SetPoint("BOTTOM",panel,"BOTTOM",0,pickerBottom)
-        panel.cooldownPicker = NRF.BuildForeverCooldownPicker(panel,Style,width-2*spacing.panel,true)
-        panel.cooldownPicker:SetPoint("BOTTOM",panel,"BOTTOM",0,pickerBottom-84)
-        local logo = NRF.SetMenuLogo(panel, logoWidth)
-        logo:ClearAllPoints()
-        logo:SetPoint("BOTTOM", panel.framePicker, "TOP", 0, 14)
-        title:SetText(L["NoRushFlow einrichten"])
-        local warning = Style.Text(panel, "heading", Style.Color.gold)
-        warning:SetPoint("TOPLEFT", panel, "TOPLEFT", spacing.panel, -headerHeight - spacing.gap)
-        warning:SetWidth(width - 2 * spacing.panel)
-        warning:SetJustifyH("CENTER")
-        warning:SetText(L["Vorsicht: Layout wird überschrieben!"])
-        local description = Style.Text(panel, "body")
-        description:SetWidth(width - 2 * spacing.panel)
-        description:SetJustifyH("CENTER")
-        description:SetWordWrap(true)
-        local setup = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-        setup:SetSize(172, 30)
-        setup:SetPoint("BOTTOM", panel, "BOTTOM", 0, 36)
-        Style.Button(setup)
-        local presetButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-        presetButton:SetSize(252, 30)
-        presetButton:SetPoint("BOTTOM", panel, "BOTTOM", 0, 76)
-        presetButton:SetText(L["Setup mit Norushflow-Preset"])
-        fitButton(presetButton, 252, width - 2 * spacing.panel)
-        Style.Button(presetButton)
-        presetButton:SetScript("OnClick", confirmPreset)
-        panel.presetButton = presetButton
-        local questSpace = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-        Style.Check(questSpace)
-        questSpace:SetSize(26, 26)
-        questSpace.Text:SetText(L["Leertaste bestätigt Quest- und Gesprächsfenster"])
-        wrapCheck(questSpace, panel, width - 2 * spacing.panel - 34)
-        questSpace:SetChecked(not UI.QuestSpace or UI.QuestSpace.IsEnabled())
-        questSpace:SetScript("OnClick", function(self)
-            if UI.QuestSpace then UI.QuestSpace.SetEnabled(self:GetChecked()) else uiDB.questSpace = self:GetChecked() and true or false end
-        end)
-        local close = Style.Close(CreateFrame("Button", nil, panel, "UIPanelCloseButton"))
-        close:SetSize(24, 24)
-        close:ClearAllPoints()
-        close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -spacing.small, -spacing.small)
-        close:SetScript("OnClick", function()
-            acknowledge()
-            panel:Hide()
-        end)
-        local hint = Style.Text(panel, "small", Style.Color.muted)
-        hint:SetPoint("BOTTOM", panel, "BOTTOM", 0, 10)
-        hint:SetText(L["Erneut öffnen: /nrf setup"])
-        panel.warning = warning
-        panel.description = description
-        panel.setupButton = setup
-        panel.closeButton = close
-        UI.welcome = panel
-    end
-    reloadReady = nil
-    updateDescription()
-    local setup = UI.welcome.setupButton
-    setup:SetText(L["One Button Setup"])
-    fitButton(setup, 172, 220)
-    setup:SetScript("OnClick", function() UI.RunSetup(skipPreset) end)
-    setup:Show()
-    if force or character.norushflowPreset == nil then
-        UI.welcome.presetButton:Show()
-    else
-        UI.welcome.presetButton:Hide()
-    end
-    UI.welcome:Show()
-    shownThisSession = true
+    if type(character.setup) ~= "table" then character.setup = {} end
+    return character.setup
 end
-
-function UI.ShowSetupComplete()
-    reloadReady = true
-    UI.welcome.presetButton:Hide()
-    updateDescription()
-    local button = UI.welcome.setupButton
-    button:SetText(L["UI neu laden"])
-    fitButton(button, 172, 220)
-    button:SetScript("OnClick", function()
-        if InCombatLockdown() then
-            UI.Message(L["Bitte nach dem Kampf erneut versuchen."])
-            return
+function client.wanted() return uiDB.enabled ~= false and UI.GetCharacterSettings().welcomeVersion == nil end
+-- Opened by the player: the layout is replaced. Offered to a new character: it takes the one the account already has.
+function client.opened(force) manualSetup = force end
+function client.layoutRows(rows)
+    if not UI.IsSupportedDisplay(UI.GetDisplayInfo()) then
+        rows[#rows+1] = {"warn", (L["\n\nDiese Bildschirmauflösung wird nicht unterstützt. Das Layout bleibt unverändert."]:gsub("^%s+", ""))}
+    elseif UI.ReuseSetupLayout() then
+        rows[#rows+1] = {"text", tr("Das Konto ist schon eingerichtet. Dieser Charakter übernimmt das Layout NoRushFlow, eigene Änderungen daran bleiben.",
+            "The account is already set up. This character takes the NoRushFlow layout, your own changes to it stay.")}
+    else
+        rows[#rows+1] = {"text", tr("Baut das Layout NoRushFlow passend zu deinem Bildschirm auf.", "Builds the NoRushFlow layout to fit your screen.")}
+        rows[#rows+1] = {"warn", tr("Eigene Änderungen an diesem Layout werden ersetzt, andere Layouts bleiben.", "Your own changes to this layout are replaced, other layouts stay.")}
+        rows[#rows+1] = {"dot", tr("Das bisherige Layout wird vorher gesichert.", "The present layout is backed up first.")}
+    end
+end
+function client.layout(finish, withPreset)
+    UI.ApplySetupLayout(function(ok, why)
+        if not ok then
+            if InCombatLockdown() then return finish(nil) end -- again after the fight
+            return finish(false, {why = why})
         end
-        ReloadUI()
+        local result = {}
+        if withPreset then result.preset, result.of = applyPreset() end
+        UI.UseCooldownLayout()
+        finish(true, result)
     end)
+end
+function client.layoutBack()
+    return UI.LayoutBackupCount() > 0 and tr("Vorheriges Layout zurückholen: /nrf ui layout zurück", "Restore the previous layout: /nrf ui layout back") or nil
+end
+function client.reload()
+    if not InCombatLockdown() then ReloadUI() end
+end
+if NRF.SetupSteps then NRF.SetupSteps.client = client end
+function UI.ShowWelcome(force)
+    if NRF.SetupSteps then UI.welcome = NRF.SetupSteps.Show(client, force) end
 end
 
 local events = CreateFrame("Frame")
-events:RegisterEvent("DISPLAY_SIZE_CHANGED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(_, event)
-    if event == "PLAYER_LOGIN" then
-        C_Timer.After(0, function() UI.ShowWelcome() end)
-    elseif event == "DISPLAY_SIZE_CHANGED" then
-        if UI.welcome and UI.welcome:IsShown() then updateDescription() end
-    else
-        UI.ShowWelcome()
-    end
+    if event == "PLAYER_LOGIN" then C_Timer.After(0, function() UI.ShowWelcome() end) else UI.ShowWelcome() end
 end)
 end)

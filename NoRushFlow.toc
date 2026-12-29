@@ -13,12 +13,11 @@
 ## Notes-zhCN: 适用于魔兽世界 Retail 和 Forever 的自定义界面、游戏工具和输出循环编辑器。
 ## Notes-zhTW: 適用於魔獸世界 Retail 和 Forever 的自訂介面、遊戲工具和輸出循環編輯器。
 ## Author: norushflow
-## Version: 1.5.0
+## Version: 2.0.0-beta.1
 ## X-Curse-Project-ID: 1836977
 ## X-Wago-ID: O67b2yN3
 ## SavedVariables: NoRushFlowDB
 ## SavedVariablesPerCharacter: NoRushFlowCharDB
-## OptionalDeps: AzerothBuddy, AzerothBuddyUI, Foreverbuddy, Foreverbuddyui, BuddyRotation
 
 Shared\Boot\Client.lua
 Shared\Boot\Legacy.lua
@@ -34,8 +33,13 @@ Shared\Locales\Inline_itIT.lua
 Shared\Locales\Inline_esES.lua
 Shared\Locales\Inline_frFR.lua
 Shared\Aurora.lua
+Shared\Design.lua
+Shared\Modules\AudioPreset.lua
+Shared\Modules\MenuTooltip.lua
 Shared\Modules\MenuUIOptions.lua
+Retail\Modules\Menu\MenuUIOptions.lua
 Shared\Modules\MenuTabs.lua
+Retail\Modules\Menu\MenuTabs.lua
 Retail\Locales\Menu\enUS.lua
 Retail\Locales\Menu\deDE.lua
 Retail\Locales\Menu\zhTW.lua
@@ -48,6 +52,8 @@ Retail\Locales\Menu\esES.lua
 Retail\Locales\Menu\frFR.lua
 Retail\Modules\Menu\Core.lua
 Retail\Modules\Menu\Style.lua
+Retail\Modules\Kompakt\Mondstahl.lua
+Retail\Modules\Kompakt\Look.lua
 Retail\Modules\Menu\Layout.lua
 Shared\Modules\CharactersModel.lua
 Shared\Modules\NRFBagStore.lua
@@ -66,6 +72,30 @@ Retail\Modules\Omnium\UI.lua
 Shared\Modules\Transmog.lua
 Retail\Modules\Transmog.lua
 Retail\Modules\Meters.lua
+Shared\Modules\ActionBarGame.lua
+Retail\Modules\ActionBars\ActionBarGame.lua
+Shared\Modules\MacroLibrary.lua
+Shared\Modules\MacroTools.lua
+Shared\Modules\MacroReset.lua
+Shared\Modules\BarPlan.lua
+Shared\Modules\BarTartarus.lua
+Retail\Modules\ActionBars\BarTartarus.lua
+Shared\Modules\BarTartarusClicks.lua
+Retail\Modules\ActionBars\BarTartarusClicks.lua
+Shared\Modules\BarHealMacro.lua
+Shared\Modules\BarTartarusPlan.lua
+Retail\Modules\ActionBars\BarTartarusPlan.lua
+Shared\Modules\BarAssistant.lua
+Retail\Modules\ActionBars\BarAssistant.lua
+Shared\Modules\BarTartarusMenu.lua
+Retail\Modules\ActionBars\BarTartarusMenu.lua
+Retail\Modules\ActionBars\ClassMacros.lua
+Forever\Modules\ActionBars\ClassMacros.lua
+Shared\Modules\BarClassMacros.lua
+Retail\Modules\ActionBars\BarClassMacros.lua
+Shared\Modules\BarClassMenu.lua
+Retail\Modules\ActionBars\BarClassMenu.lua
+Shared\Modules\BarMenu.lua
 Retail\Modules\ActionBars\Game.lua
 Retail\Modules\ActionBars\Main.lua
 Retail\Modules\Menu\Initialize.lua
@@ -81,6 +111,7 @@ Retail\Locales\HUD\esES.lua
 Retail\Locales\HUD\frFR.lua
 Retail\Modules\HUD\Style.lua
 Retail\Modules\HUD\Core.lua
+Retail\Modules\HUD\Dialog.lua
 Retail\Modules\Kompakt\Model.lua
 Retail\Modules\Kompakt\Core.lua
 Retail\Modules\Kompakt\Shape.lua
@@ -104,6 +135,9 @@ Forever\Locales\Menu\esES.lua
 Forever\Locales\Menu\frFR.lua
 Forever\Modules\Menu\Core.lua
 Forever\Modules\Menu\Style.lua
+Forever\Modules\Menu\Design.lua
+Forever\Modules\Menu\LookKit.lua
+Forever\Modules\Menu\LookPanel.lua
 Forever\Modules\Characters.lua
 Forever\Modules\Transmog.lua
 Forever\Modules\Meters.lua
@@ -114,9 +148,38 @@ Forever\Modules\Mail.lua
 Forever\Modules\Gather.lua
 Shared\Modules\NRFRotationBrand.lua
 Shared\Modules\NRFRotationCompiler.lua
+Retail\Modules\ActionBars\NRFRotationCompiler.lua
 Shared\Modules\NRFRotationStore.lua
+Retail\Modules\ActionBars\NRFRotationStore.lua
 Shared\Modules\NRFRotationPresets.lua
+Retail\Modules\ActionBars\NRFRotationPresets.lua
 Shared\Modules\NRFRotation.lua
+Shared\Modules\BarDPSPlacement.lua
+Retail\Modules\ActionBars\BarDPSPlacement.lua
+Retail\Modules\ActionBars\NRFRotation.lua
+Shared\Modules\BarKeypad.lua
+Shared\Modules\BarSupplies.lua
+Forever\Modules\ActionBars\FormPages.lua
+Forever\Modules\ActionBars\StealthPage.lua
+Forever\Modules\ActionBars\Supplies.lua
+Shared\Modules\BarUtility.lua
+Forever\Modules\ActionBars\GridSpells.lua
+Retail\Modules\ActionBars\GridSpells.lua
+Shared\Modules\BarGrid.lua
+Retail\Modules\ActionBars\FlightBar.lua
+Forever\Modules\ActionBars\Quiet.lua
+Shared\Modules\BarKeypadKeys.lua
+Shared\Modules\BarKeypadMenu.lua
+Shared\Modules\BarClear.lua
+Retail\Modules\ActionBars\CallPet.lua
+Shared\Modules\SetupSteps.lua
+Shared\Modules\KeypadSetup.lua
+Shared\Modules\BarPage.lua
+Retail\Modules\ActionBars\CharacterRotation.lua
+Retail\Modules\ActionBars\BarConfigure.lua
+Shared\Modules\MacroMenu.lua
+Retail\Modules\ActionBars\MacroMenu.lua
+Retail\Modules\ActionBars\MacroPreview.lua
 Shared\Modules\Ring.lua
 Forever\Modules\Consumables.lua
 Forever\Modules\Menu\Initialize.lua
@@ -135,12 +198,23 @@ Forever\Modules\HUD\Core.lua
 Forever\Modules\Bags.lua
 Forever\Modules\MinimapBar.lua
 Forever\Modules\Setup\EditLayout.lua
+Forever\Modules\Setup\LayoutBackup.lua
 Forever\Modules\Tooltips.lua
 Shared\Modules\Equipment.lua
 Shared\Modules\GroupDebuffs.lua
+Retail\Modules\Toasts.lua
 Shared\Modules\Alerts.lua
+Shared\Modules\MaintenanceBuffs.lua
+Shared\Modules\GuideChoice.lua
 Shared\Modules\Beacon.lua
+Shared\Modules\GuideBar.lua
+Shared\Modules\GuideGoals.lua
+Shared\Modules\GuideCard.lua
+Shared\Modules\GuideArrow.lua
+Shared\Modules\QuestTrace.lua
+Shared\Modules\MemoryTrace.lua
 Forever\Modules\Campfire.lua
+Forever\Modules\Helper.lua
 Retail\Modules\UnitFrames\Units.lua
 Retail\Modules\NameplateQuestProgress.lua
 Retail\Modules\Nameplates.lua
@@ -154,8 +228,11 @@ Retail\Modules\ClassPower.lua
 Retail\Modules\Skyriding.lua
 Retail\Modules\HUD\Layout.lua
 Retail\Modules\Kompakt\Skin.lua
+Retail\Modules\HUD\GuideViewer.lua
+Retail\Modules\HUD\Guide.lua
 Retail\Modules\UnitFrames\RaidTest.lua
 Retail\Modules\Setup\Welcome.lua
+Forever\Modules\UnitFrames\Look.lua
 Forever\Modules\UnitFrames\Units.lua
 Forever\Modules\HUD\Plates.lua
 Forever\Modules\NameplateQuestProgress.lua
@@ -171,6 +248,11 @@ Forever\Modules\HUD\Cooldowns.lua
 Forever\Modules\HUD\Visibility.lua
 Forever\Modules\HUD\Chat.lua
 Forever\Modules\HUD\Edges.lua
+Forever\Modules\HUD\NativeLook.lua
+Forever\Modules\HUD\MenuLook.lua
+Forever\Modules\HUD\GameLook.lua
+Forever\Modules\HUD\LogoutLook.lua
+Forever\Modules\HUD\Dialog.lua
 Forever\Modules\HUD\GuideTheme.lua
 Forever\Modules\HUD\Quests.lua
 Forever\Modules\HUD\GuideNavigation.lua

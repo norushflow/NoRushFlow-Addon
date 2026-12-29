@@ -1,5 +1,5 @@
 local _, Project = ...
-Project.Register("Forever", "UI", function(_, UI)
+Project.Register("Forever", "UI", function(_, UI, config)
 local db = UI.GetCharacterSettings()
 local function tr(de,en) return GetLocale()=="deDE" and de or Project.Inline(de,en) end
 local function mode() return db.cooldownMode or "off" end
@@ -8,7 +8,8 @@ local sizes, offsets = {40,30,24,22}, {0,46,84,86}
 local labels = {tr("Kern","Core"), tr("Hilfe","Utility"), tr("Effekte","Effects"),
     tr("Laufzeiten","Timers"),tr("Weitere","More")}
 local snapshots, hooked, pickers = {}, {}, {}
-local current, queued, busy, watcher, state
+local current, queued, busy, watcher, state, missing
+local running -- The manager was on while we used it: off means the player turned it off.
 local cvar = "cooldownViewerEnabled"
 local function enabled()
     return (C_CVar and C_CVar.GetCVar or GetCVar)(cvar)
@@ -53,6 +54,7 @@ local function restore(frame,s)
     if not s.after or same(s.after,{frame:GetPoint(1)}) then place(frame,s.before) end
 end
 local function release(keepEnabled)
+    local docked = UI.cooldownFrames ~= nil
     if UI.cooldownFrames and UI.WakeCooldowns then UI.WakeCooldowns() end
     if UI.SetCooldownBarOpacity then UI.SetCooldownBarOpacity(false) end
     UI.cooldownFrames = nil
@@ -60,6 +62,8 @@ local function release(keepEnabled)
         pcall(restore, frame,s)
         snapshots[frame] = nil
     end
+    if docked and UI.StyleActionBars then UI.StyleActionBars() end
+    if not keepEnabled then running = nil end
     if not keepEnabled and db.cooldownPrevious then
         if enabled()=="1" then enable(db.cooldownPrevious) end
         db.cooldownPrevious = nil
@@ -94,7 +98,7 @@ local function dock()
     end
     -- Leave room above the chat tabs, and for the pager on the left.
     local bottom = top+30+height(MultiBarBottomRight)+4
-    if w<1 or h<1 or w>410 or h>58 or left+w>UIParent:GetWidth()-12
+    if w<1 or h<1 or w>470 or h>58
         or bottom+h+4+height(MultiBarBottomLeft)>UIParent:GetHeight()-12 then return end
     return left/scale,bottom/scale
 end
@@ -148,11 +152,44 @@ local function rowAnchor(i,used)
     end
     local relative,dx,dy = bar and "TOPRIGHT" or "TOP",bar and 20 or 0,offsets[i]
     if ready(viewer) and not viewer:IsProtected() then
+        local s = snapshots[viewer]
+        if s and s.applied then -- Left over from plain(): with abilities every icon has its own size.
+            if viewer:GetScale()==s.applied then viewer:SetScale(s.scale) end
+            s.applied = nil
+        end
         local scale = viewer:GetEffectiveScale()/UIParent:GetEffectiveScale()
         move(viewer,{point,UI.combatAnchor,relative,dx/scale,-dy/scale})
         used[viewer]=true
     end
     return UI.combatAnchor,relative,dx,dy
+end
+
+-- The bars stand above the chat whether or not the abilities can be read. Without them the native rows keep their own
+-- content and only move to the middle.
+local function plain(x,y)
+    local used = {[MainActionBar]=true}
+    for i,name in ipairs(names) do
+        local viewer = _G[name]
+        local info = viewer and not viewer:IsForbidden() and viewer.systemInfo
+        if viewer and not viewer:IsForbidden() and ready(viewer) and not viewer:IsProtected()
+            and not (info and info.isInDefaultPosition==false) then
+            local scale = .8*UIParent:GetEffectiveScale()/viewer:GetParent():GetEffectiveScale()
+            move(viewer,{i==4 and "TOPLEFT" or "TOP",UI.combatAnchor,i==4 and "TOPRIGHT" or "TOP",i==4 and 25 or 0,-offsets[i]/.8},scale)
+            used[viewer] = true
+        end
+    end
+    for frame,s in pairs(snapshots) do
+        if not used[frame] then
+            pcall(restore,frame,s)
+            snapshots[frame] = nil
+        end
+    end
+    move(MainActionBar,{"BOTTOMLEFT",UIParent,"BOTTOMLEFT",x,y})
+    local docked = UI.cooldownFrames ~= nil
+    if docked and #UI.cooldownFrames>0 and UI.WakeCooldowns then UI.WakeCooldowns() end
+    UI.cooldownFrames = {}
+    if not docked and UI.StyleActionBars then UI.StyleActionBars() end
+    if UI.SetCooldownBarOpacity then UI.SetCooldownBarOpacity(true) end
 end
 
 local function arrange(catalog,plan,x,y)
@@ -194,7 +231,9 @@ local function arrange(catalog,plan,x,y)
     end
     move(MainActionBar,{"BOTTOMLEFT",UIParent,"BOTTOMLEFT",x,y})
     if (changed or #previous~=#visible) and UI.WakeCooldowns then UI.WakeCooldowns() end
+    local docked = UI.cooldownFrames ~= nil
     UI.cooldownFrames = visible
+    if not docked and UI.StyleActionBars then UI.StyleActionBars() end
     if UI.SetCooldownBarOpacity then UI.SetCooldownBarOpacity(true) end
 end
 
@@ -244,23 +283,23 @@ local function update()
         return tr("Aktionsleisten","Action bars")
     end
     if editorOpen() then release(true); return tr("Bearbeitung","Editing") end
-    if (UI.cooldownFrames or db.cooldownPrevious) and enabled()=="0" then
+    if (running or db.cooldownPrevious) and enabled()=="0" then
         -- The player turned the manager off in Blizzard's options.
-        db.cooldownMode, current = nil,nil
+        db.cooldownMode, db.cooldownOff, current = nil,true,nil
         release()
         return tr("Aktionsleisten","Action bars")
-    end
-    if not C_CooldownViewer or not C_CooldownViewer.IsCooldownViewerAvailable()
-        or not CooldownViewerSettings then
-        current = nil
-        release()
-        return tr("Manager nicht verfügbar","Manager unavailable")
     end
     local x,y = dock()
     if not x then
         current = nil
         release()
         return tr("NoRushFlow-Leisten oder Platz fehlen","Requires NoRushFlow bars and space")
+    end
+    if not C_CooldownViewer or not C_CooldownViewer.IsCooldownViewerAvailable()
+        or not CooldownViewerSettings then
+        current = nil
+        plain(x,y)
+        return tr("Manager nicht verfügbar","Manager unavailable")
     end
     local value = enabled()
     assert(value=="1" or value=="0")
@@ -271,20 +310,21 @@ local function update()
         assert(enabled()=="1")
         return tr("Lädt","Loading"),true
     end
+    running = true
     local catalog = collect()
     if not catalog then
-        release(true)
+        plain(x,y)
         current = nil
         return tr("Manager nicht bereit","Manager not ready")
     end
     local plan = UI.CooldownPlan(catalog,mode(),current)
     current = plan
     if #plan[1]+#plan[2]==0 then
-        release(true)
+        plain(x,y)
         return tr("Keine sichtbaren Fähigkeiten","No visible abilities")
     end
     if #plan[1]>13 or #plan[2]>13 or #plan[3]>13 or #plan[4]*30+offsets[4]>UI.combatAnchor:GetTop()-36 then
-        release(true)
+        plain(x,y)
         return tr("Belegung zu groß für die Kampfmitte","Layout too large for the combat area")
     end
     arrange(catalog,plan,x,y)
@@ -309,7 +349,8 @@ local function refresh()
     local ok, result, again = pcall(update)
     if not ok then
         current = nil
-        pcall(release,true)
+        local fine, x, y = pcall(dock)
+        if not fine or not x or not pcall(plain,x,y) then pcall(release,true) end
         local line = UI.Public(result) and type(result)=="string" and result:match("([%w_]+%.lua:%d+)")
         result = tr("Managerfehler, Aktionsleisten aktiv","Viewer error, using action bars")
             ..(line and " · "..line or "")
@@ -319,6 +360,9 @@ local function refresh()
     if again then UI.ScheduleCooldowns(); return end
     local notify = state~=result and mode()~="off" and ok
     state = result
+    local before = missing
+    missing = not UI.cooldownFrames and not editorOpen()
+    if missing~=before and missing and UI.StyleActionBars then UI.StyleActionBars() end
     if notify then UI.Message(summary()) end
     for _,fn in ipairs(pickers) do fn() end
 end
@@ -403,34 +447,22 @@ function UI.SuspendCooldowns()
     busy = false
 end
 
--- Setup explicitly selects Blizzard's action bars even if the viewer was
--- already enabled before NRF took over. Ordinary suspension still restores it.
-function UI.ApplySetupCooldownMode()
-    if mode()~="off" or InCombatLockdown() then return end
-    local ok = pcall(function()
-        local value = enabled()
-        assert(UI.Public(value) and (value=="0" or value=="1"))
-        if value=="1" then
-            enable("0")
-            value = enabled()
-            assert(UI.Public(value) and value=="0")
-        end
-    end)
-    if not ok then UI.Message(tr("Managerfehler, Aktionsleisten aktiv","Viewer error, using action bars")) end
-end
-
 local function choose(key)
     if InCombatLockdown() then return end
-    db.cooldownMode = key~="off" and key or nil
-    if key=="off" then
-        UI.SuspendCooldowns()
-        current, state = nil,nil
-    elseif UI.started then
+    db.cooldownMode, db.cooldownOff, state, missing = key, nil, nil, nil
+    if UI.started then
         UI.StartCooldowns()
         UI.ScheduleCooldowns()
     end
     for _,fn in ipairs(pickers) do fn() end
 end
+
+-- The only layout of the setup (zentrale #52). An own arrangement of the abilities stays.
+function UI.UseCooldownLayout()
+    if mode()=="off" then choose("auto") end
+end
+-- The unit frames already stand where they belong with the cooldowns while the viewer still loads or is being edited.
+function UI.CooldownsExpected() return UI.cooldownFrames~=nil or mode()~="off" and not missing end
 
 local function spellName(item)
     return (item.spell and C_Spell and C_Spell.GetSpellName(item.spell)) or ("#"..item.id)
@@ -445,7 +477,7 @@ local function list()
     end
 end
 function UI.CooldownCommand(key)
-    if key=="auto" or key=="own" or key=="off" then choose(key)
+    if key=="auto" or key=="own" then choose(key)
     else list() end
 end
 
@@ -478,14 +510,16 @@ local function details(button)
         end
     end)
 end
+-- For the menu of the Forever look, which draws its own rows.
+Project.ForeverCooldowns = {mode = mode, choose = choose, details = details, watch = function(fn) pickers[#pickers+1] = fn end}
 function Project.BuildForeverCooldownPicker(parent,style,width,centered)
     local picker = CreateFrame("Frame",nil,parent)
-    picker:SetSize(width,80)
+    picker:SetSize(width,50)
     picker.buttons = {}
     local title = style.Text(picker,"body")
     title:SetPoint(centered and "TOP" or "TOPLEFT",0,0)
     if centered then title:SetJustifyH("CENTER") end
-    title:SetText(tr("Kampfmitte","Combat layout"))
+    title:SetText(tr("Abklingzeiten","Cooldowns"))
     local function button(key,label,w,x,y)
         local b = style.Button(CreateFrame("Button",nil,picker,"UIPanelButtonTemplate"))
         picker.buttons[key] = b
@@ -495,27 +529,16 @@ function Project.BuildForeverCooldownPicker(parent,style,width,centered)
         return b
     end
     local half = (width-6)/2
-    local left = button("off",tr("Aktionsleisten","Action bars"),half,0,-21)
-    local right = button("auto",tr("Abklingzeiten","Cooldowns"),half,half+6,-21)
-    local fill = button("fill","",half,0,-51)
-    local content = button("details",tr("Belegung anzeigen","Show abilities"),half,half+6,-51)
-    left:SetScript("OnClick",function()
-        choose("off")
-        if parent==UI.welcome then UI.ApplySetupCooldownMode() end
-    end)
-    right:SetScript("OnClick",function() if mode()=="off" then choose("auto") end end)
+    local fill = button("fill","",half,0,-21)
+    local content = button("details",tr("Belegung anzeigen","Show abilities"),half,half+6,-21)
     fill:SetScript("OnClick",function() choose(mode()=="auto" and "own" or "auto") end)
     content:SetScript("OnClick",details)
-    local mark = picker:CreateTexture(nil,"OVERLAY")
-    mark:SetSize(28,2)
-    mark:SetColorTexture(unpack(UI.Style.Color.gold))
     local function paint()
-        mark:ClearAllPoints()
-        mark:SetPoint("TOP",mode()=="off" and left or right,"BOTTOM",0,-1)
+        if style.look then style.Select(fill,mode()~="off") end
         fill:SetText(mode()=="own" and tr("Eigene Belegung","My layout") or tr("Automatisch","Automatic"))
-        if mode()=="off" then fill:Hide(); content:Hide() else fill:Show(); content:Show() end
     end
     pickers[#pickers+1] = paint
+    picker:SetScript("OnShow",paint)
     paint()
     return picker
 end
