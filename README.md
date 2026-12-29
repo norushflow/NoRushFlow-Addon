@@ -1,10 +1,24 @@
-![NoRushFlow — Back to the game. A lantern lights the path to a mountain keep beneath the NoRushFlow crest.](https://media.forgecdn.net/attachments/description/1836977/description_227895f8-7d2e-4361-8bb6-59a83fb0e59f.jpg)
+![NoRushFlow — Back to the game. A lantern lights the path to a mountain keep beneath the crest. WoW Retail and Forever.](docs/norushflow-preview-r03.jpg)
 
 # NoRushFlow
+
+**[Download v1.5.0](https://github.com/norushflow/NoRushFlow/releases/tag/v1.5.0)** for World of Warcraft Retail and Forever. Both clients use the same ZIP. Each keeps its own layout. Open `/nrf` to choose modules or adjust action bars.
+
+**Before applying setup in v1.5.0**, check the action bar and graphics options. Applying setup replaces your NoRushFlow layout. Close with **X** to keep your current layout.
+
+**2.0 is still in testing.** It has not been released. The new setup will not import settings from older add-ons.
+
+<details>
+
+<summary>January 2027 announcement and original artwork</summary>
 
 ## More in January 2027
 
 NoRushFlow 2.0 is planned for January. A fresh start for Retail and Forever: **there will be no import or migration of settings from the older add-ons.** Expect a clean setup. The new release is still being tested; v1.5.0 remains available until the next release is ready.
+
+[NoRushFlow — Back to the game. A lantern lights the path to a mountain keep beneath the NoRushFlow crest.](https://media.forgecdn.net/attachments/description/1836977/description_227895f8-7d2e-4361-8bb6-59a83fb0e59f.jpg)
+
+</details>
 
 One addon for **World of Warcraft Retail and Forever**. NoRushFlow detects your client at startup. Each client keeps its own interface and layout.
 
